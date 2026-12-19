@@ -20,8 +20,11 @@ public final class PlayerCasts {
     public static final AttachmentType<CastCircle> CIRCLE = AttachmentRegistry.create(PangchMagicMod.id("cast_circle"),
             builder -> builder.syncWith(CastCircle.CODEC, AttachmentSyncPredicate.all()));
     private static final Casts CASTS = new Casts();
+    /** 임시 값. 무영창도 잠깐 걸리게 해서 시전 키를 연타해 마법을 쏟아내지 못하게 한다. */
+    static final int SILENT_TICKS = 5;
 
     public static void init() {
+        Growth.init();
         PayloadTypeRegistry.clientboundPlay().register(EffectPayload.TYPE, EffectPayload.CODEC);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             for (int id = 0; id < CASTS.spell.length; id++) CASTS.release(id);
@@ -45,6 +48,10 @@ public final class PlayerCasts {
         Spell spell = Rune.compile(runes);
         int id = CASTS.start(player, spell, PlayerVitals.id(player), config.cost(spell.method()));
         CASTS.startChant(id, runes.toArray(Rune[]::new), book);
+        if (Growth.of(player).isSilent(runes)) {
+            CASTS.phrase[id] = runes.size();
+            CASTS.waitTicks[id] = SILENT_TICKS;
+        }
     }
 
     /** 영창과 실행 중인 마법을 모두 멈춘다. 이미 쓴 마나는 돌아오지 않는다. */

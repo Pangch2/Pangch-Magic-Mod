@@ -25,7 +25,8 @@ public enum Rune implements StringRepresentable {
 
     /** 마법 하나에 놓을 수 있는 룬의 수 */
     public static final int MAX_RUNES = 27;
-    public static final Codec<List<Rune>> LIST_CODEC = StringRepresentable.fromEnum(Rune::values).listOf(0, MAX_RUNES);
+    static final Codec<Rune> CODEC = StringRepresentable.fromEnum(Rune::values);
+    public static final Codec<List<Rune>> LIST_CODEC = CODEC.listOf(0, MAX_RUNES);
     /** 클라이언트가 보낸 값도 이 코덱으로 읽는다. 개수가 넘치거나 없는 룬이면 연결이 끊긴다. */
     public static final StreamCodec<FriendlyByteBuf, List<Rune>> LIST_STREAM_CODEC = StreamCodec.<FriendlyByteBuf, Rune>of(
             (buf, rune) -> buf.writeEnum(rune), buf -> buf.readEnum(Rune.class)).apply(ByteBufCodecs.list(MAX_RUNES));
@@ -49,9 +50,9 @@ public enum Rune implements StringRepresentable {
         return Component.translatable("rune.pangch-magic-mod." + getSerializedName());
     }
 
-    /** 이 룬을 영창할 때 읊는 구절 */
-    public Component phrase() {
-        return Component.translatable("chant.pangch-magic-mod." + getSerializedName()).withColor(color());
+    /** 이 룬을 영창할 때 읊는 구절. 익숙해지면 짧은 구절을 쓴다. */
+    public Component phrase(boolean brief) {
+        return Component.translatable("chant.pangch-magic-mod." + getSerializedName() + (brief ? ".brief" : "")).withColor(color());
     }
 
     /** 계열색 */

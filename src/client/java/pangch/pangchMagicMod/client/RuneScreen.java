@@ -12,17 +12,19 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import pangch.pangchMagicMod.PangchMagicMod;
 import pangch.pangchMagicMod.craft.SaveRunesPayload;
 import pangch.pangchMagicMod.craft.SpellBookItem;
 import pangch.pangchMagicMod.craft.SpellTableMenu;
+import pangch.pangchMagicMod.spell.Growth;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** 룬을 순서대로 놓아 마법을 만드는 화면. 위의 룬을 누르면 끝에 놓이고, 놓인 룬을 누르면 빠진다. */
+/** 룬을 순서대로 놓아 마법을 만드는 화면. 위의 룬을 누르면 끝에 놓이고, 놓인 룬을 누르면 빠진다. 슬롯마다 마법 하나를 만든다. */
 final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
 
     private static final Identifier SLOT = Identifier.withDefaultNamespace("container/slot");
@@ -31,11 +33,16 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     private static final int LEFT = 7;
     private static final int LABEL_COLOR = 0xFF404040;
 
-    private final List<Rune> placed;
+    /** 슬롯마다 놓인 룬. 저장하기 전까지는 마법서를 바꾸지 않는다. */
+    private final List<List<Rune>> placed = new ArrayList<>();
+    private final ItemStack book;
+    private int slot;
 
     RuneScreen(SpellTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 142);
-        placed = new ArrayList<>(SpellBookItem.runes(SpellBookItem.held(inventory.player)));
+        book = SpellBookItem.held(inventory.player);
+        for (int i = 0; i < Growth.slots(inventory.player); i++) placed.add(new ArrayList<>(SpellBookItem.runes(book, i)));
+        slot = Math.min(SlotScreen.selected, placed.size() - 1);
     }
 
     @Override
@@ -43,17 +50,32 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
         super.init();
         for (Rune rune : Rune.values()) {
             addRenderableWidget(new RuneButton(rune.ordinal(), 18, () -> rune, () -> {
-                if (placed.size() < Rune.MAX_RUNES) placed.add(rune);
+                if (runes().size() < Rune.MAX_RUNES) runes().add(rune);
             }));
         }
         for (int i = 0; i < Rune.MAX_RUNES; i++) {
             int index = i;
-            addRenderableWidget(new RuneButton(index, 53, () -> index < placed.size() ? placed.get(index) : null, () -> placed.remove(index)));
+            addRenderableWidget(new RuneButton(index, 53, () -> index < runes().size() ? runes().get(index) : null, () -> runes().remove(index)));
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.pangch-magic-mod.save"), button -> {
-            ClientPlayNetworking.send(new SaveRunesPayload(List.copyOf(placed)));
+            for (int i = 0; i < placed.size(); i++) {
+                if (!placed.get(i).equals(SpellBookItem.runes(book, i))) ClientPlayNetworking.send(new SaveRunesPayload(i, List.copyOf(placed.get(i))));
+            }
             onClose();
         }).bounds(leftPos + LEFT, topPos + 114, COLUMNS * CELL, 20).build());
+        if (placed.size() > 1) {
+            addSlotButton("<", 2, -1);
+            addSlotButton(">", 1, 1);
+        }
+    }
+
+    private void addSlotButton(String label, int fromRight, int step) {
+        addRenderableWidget(Button.builder(Component.literal(label), button -> slot = Math.floorMod(slot + step, placed.size()))
+                .bounds(leftPos + LEFT + COLUMNS * CELL - fromRight * 14, topPos + 39, 13, 13).build());
+    }
+
+    private List<Rune> runes() {
+        return placed.get(slot);
     }
 
     @Override
@@ -70,7 +92,7 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics) {
         graphics.text(font, title, LEFT + 1, 6, LABEL_COLOR, false);
-        graphics.text(font, Component.translatable("gui.pangch-magic-mod.spell", placed.size(), Rune.MAX_RUNES), LEFT + 1, 42, LABEL_COLOR, false);
+        graphics.text(font, Component.translatable("gui.pangch-magic-mod.spell", slot + 1, runes().size(), Rune.MAX_RUNES), LEFT + 1, 42, LABEL_COLOR, false);
     }
 
     /** 룬 한 칸. 놓인 룬은 계속 바뀌므로 그릴 때마다 읽는다. */

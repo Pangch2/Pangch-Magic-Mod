@@ -4,12 +4,14 @@ import net.minecraft.server.level.ServerPlayer;
 import pangch.pangchMagicMod.vitals.Vitals;
 import pangch.pangchMagicMod.vitals.VitalsSystem;
 
+import java.util.List;
+
 /** 실행 중인 마법을 한 틱씩 진행한다. */
 public final class CastSystem {
 
     /** 임시 값. 연산이 많은 마법일수록 느려지고, 마법 하나가 한 틱을 독차지하지 못한다. */
     static final int OPS_PER_TICK = 4;
-    /** 임시 값 */
+    /** 임시 값. 익숙하지 않은 룬의 구절 길이 */
     static final int TICKS_PER_PHRASE = 20;
 
     static void tick(Casts c, Vitals vitals, double repeatGrowth) {
@@ -33,11 +35,12 @@ public final class CastSystem {
         if (c.chant[id] != null) {
             if (c.phrase[id] < c.chant[id].length) {
                 CastEffects.speak(c, id);
+                c.waitTicks[id] = Growth.of(caster).phraseTicks(c.chant[id][c.phrase[id]]);
                 c.phrase[id]++;
-                c.waitTicks[id] = TICKS_PER_PHRASE;
                 return true;
             }
             CastEffects.showCircle(c, id);
+            Growth.practice(caster, List.of(c.chant[id]), CastEffects.danger(caster, vitals, c.vitals[id]));
             c.endChant(id);
         }
 
@@ -50,7 +53,10 @@ public final class CastSystem {
             int repeat = id * Op.COUNT + op;
             double cost = (Op.BASE_COST[op] + Op.ARG_COST[op] * arg) * c.costScale[id] * c.repeatScale[repeat];
             c.repeatScale[repeat] *= repeatGrowth;
-            if (!caster.isCreative() && !VitalsSystem.spendMana(vitals, c.vitals[id], cost)) return false;
+            if (!caster.isCreative()) {
+                if (!VitalsSystem.spendMana(vitals, c.vitals[id], cost)) return false;
+                VitalsSystem.growMana(vitals, c.vitals[id], cost * CastEffects.danger(caster, vitals, c.vitals[id]));
+            }
 
             switch (op) {
                 case Op.SELF -> c.target[id] = caster;

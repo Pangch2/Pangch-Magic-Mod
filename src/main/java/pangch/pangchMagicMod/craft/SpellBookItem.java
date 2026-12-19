@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import pangch.pangchMagicMod.MagicConfig;
+import pangch.pangchMagicMod.spell.Growth;
 import pangch.pangchMagicMod.spell.PlayerCasts;
 import pangch.pangchMagicMod.spell.Rune;
 
@@ -30,17 +31,27 @@ public final class SpellBookItem extends Item {
         return player.getOffhandItem().is(MagicContent.SPELL_BOOK) ? player.getOffhandItem() : ItemStack.EMPTY;
     }
 
-    public static List<Rune> runes(ItemStack book) {
+    static List<List<Rune>> spells(ItemStack book) {
         return book.getOrDefault(MagicContent.RUNES, List.of());
     }
 
-    /** 든 마법서에 적힌 마법을 영창한다. */
-    static void cast(ServerPlayer player, MagicConfig config) {
+    /** 슬롯에 적힌 룬. 비어 있으면 빈 목록이다. */
+    public static List<Rune> runes(ItemStack book, int slot) {
+        List<List<Rune>> spells = spells(book);
+        return slot < spells.size() ? spells.get(slot) : List.of();
+    }
+
+    /** 든 마법서의 슬롯에 적힌 마법을 영창한다. */
+    static void cast(ServerPlayer player, int slot, MagicConfig config) {
         ItemStack book = held(player);
-        List<Rune> runes = runes(book);
+        if (book.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.need_spell_book"));
+            return;
+        }
+        // 슬롯이 더 많은 사람의 책이라도 자기 슬롯까지만 쓸 수 있다.
+        List<Rune> runes = slot < Growth.slots(player) ? runes(book, slot) : List.of();
         if (runes.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable(book.isEmpty()
-                    ? "message.pangch-magic-mod.need_spell_book" : "message.pangch-magic-mod.empty_spell_book"));
+            player.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.empty_slot", slot + 1));
             return;
         }
         PlayerCasts.chant(player, book, runes, config);
@@ -48,14 +59,22 @@ public final class SpellBookItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
-        List<Rune> runes = runes(stack);
-        for (int start = 0; start < runes.size(); start += RUNES_PER_LINE) {
-            MutableComponent line = Component.empty().withStyle(ChatFormatting.GRAY);
-            for (int i = start; i < Math.min(start + RUNES_PER_LINE, runes.size()); i++) {
-                if (i > 0) line.append(" → ");
-                line.append(runes.get(i).displayName());
+        List<List<Rune>> spells = spells(stack);
+        for (int slot = 0; slot < spells.size(); slot++) {
+            List<Rune> runes = spells.get(slot);
+            for (int start = 0; start < runes.size(); start += RUNES_PER_LINE) {
+                MutableComponent line = Component.literal(start == 0 ? slot + 1 + ". " : " → ").withStyle(ChatFormatting.GRAY);
+                lines.accept(line.append(describe(runes.subList(start, Math.min(start + RUNES_PER_LINE, runes.size())))));
             }
-            lines.accept(line);
         }
+    }
+
+    public static Component describe(List<Rune> runes) {
+        MutableComponent text = Component.empty();
+        for (int i = 0; i < runes.size(); i++) {
+            if (i > 0) text.append(" → ");
+            text.append(runes.get(i).displayName());
+        }
+        return text;
     }
 }

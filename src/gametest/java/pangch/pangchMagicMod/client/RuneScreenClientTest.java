@@ -6,7 +6,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
-import pangch.pangchMagicMod.craft.SpellBookItem;
+import pangch.pangchMagicMod.craft.MagicContent;
+import pangch.pangchMagicMod.spell.Growth;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.List;
@@ -28,15 +29,22 @@ public class RuneScreenClientTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("spell-table-block");
 
+            world.getServer().runOnServer(server -> world.getConnection().getServerPlayer().setAttached(Growth.SLOTS, 2));
+            world.getConnection().waitForClientboundPackets();
             open(context);
             for (Rune rune : List.of(Rune.SELF, Rune.PULL, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT)) click(context, rune.ordinal());
             click(context, Rune.values().length + 1);
             click(context, Rune.values().length + 20);
             context.takeScreenshot("rune-screen");
+            click(context, Rune.values().length + Rune.MAX_RUNES + 2);
+            click(context, Rune.GAZE.ordinal());
+            click(context, Rune.PULL.ordinal());
             context.clickScreenButton("gui.pangch-magic-mod.save");
             world.getConnection().waitForServerboundPackets();
-            List<Rune> saved = world.getServer().computeOnServer(server -> SpellBookItem.runes(world.getConnection().getServerPlayer().getMainHandItem()));
-            if (!saved.equals(List.of(Rune.SELF, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT))) throw new AssertionError("saved " + saved);
+            List<List<Rune>> saved = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().getMainHandItem().get(MagicContent.RUNES));
+            if (!saved.equals(List.of(List.of(Rune.SELF, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT), List.of(Rune.GAZE, Rune.PULL)))) {
+                throw new AssertionError("saved " + saved);
+            }
 
             world.getConnection().waitForClientboundPackets();
             open(context);
@@ -46,7 +54,7 @@ public class RuneScreenClientTest implements FabricClientGameTest {
     }
 
     /** 화면에 놓인 순서로 센 칸을 실제 마우스로 누른다. */
-    private static void click(ClientGameTestContext context, int index) {
+    static void click(ClientGameTestContext context, int index) {
         double[] cursor = context.computeOnClient(client -> {
             AbstractWidget cell = (AbstractWidget) client.gui.screen().children().get(index);
             double scale = client.getWindow().getGuiScale();

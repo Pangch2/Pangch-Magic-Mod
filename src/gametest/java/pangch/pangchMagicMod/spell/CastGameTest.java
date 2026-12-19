@@ -7,6 +7,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -195,11 +196,11 @@ public class CastGameTest {
         bench.chant(Rune.GAZE, Rune.DAMAGE);
         bench.tick(1);
         Display.TextDisplay bubble = bench.casts.bubble[0];
-        helper.assertValueEqual(bubble.getText(), Rune.GAZE.phrase(), "first phrase");
+        helper.assertValueEqual(bubble.getText(), Rune.GAZE.phrase(false), "first phrase");
         helper.assertValueEqual(bench.caster.getAttached(PlayerCasts.CIRCLE).phrase(), 0, "first glyph");
         bench.caster.setPos(bench.caster.position().add(0, 0, 1));
         bench.tick(CastSystem.TICKS_PER_PHRASE);
-        helper.assertValueEqual(bubble.getText(), Rune.DAMAGE.phrase(), "second phrase");
+        helper.assertValueEqual(bubble.getText(), Rune.DAMAGE.phrase(false), "second phrase");
         helper.assertValueEqual(bubble.getZ(), bench.caster.getZ(), "bubble should follow the caster");
         bench.tick(CastSystem.TICKS_PER_PHRASE - 1);
         helper.assertValueEqual(zombie.getHealth(), 20f, "health during the chant");
@@ -305,6 +306,82 @@ public class CastGameTest {
             helper.assertValueEqual(other.getHealth(), 19f, "health of the other caster");
             players(helper).remove(other);
             finish(helper, canceled);
+        });
+    }
+
+    @GameTest
+    public void spentManaGrowsMaximumFasterInDanger(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1000);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(1.5, 1, 5.5));
+        Spell look = spell(CraftMethod.TEXT, Op.LOOK, 10);
+        bench.cast(look, 1);
+        bench.tick(1);
+        assertClose(helper, 1000.006, bench.vitals.maxMana[0], "max mana after a safe cast");
+        bench.caster.setLastHurtByMob(bench.caster);
+        helper.assertValueEqual(CastEffects.danger(bench.caster, bench.vitals, 0), 1.0, "hurting oneself is not a fight");
+
+        bench.cast(spell(CraftMethod.TEXT, Op.LOOK, 10, Op.DAMAGE, 1), 1);
+        bench.tick(1);
+        helper.assertTrue(bench.caster.getLastHurtMob() == zombie, "a spell should count as an attack");
+        double before = bench.vitals.maxMana[0];
+        bench.cast(look, 1);
+        bench.tick(1);
+        assertClose(helper, before + 0.018, bench.vitals.maxMana[0], "max mana after a cast in a fight");
+        bench.caster.setHealth(5);
+        bench.cast(look, 1);
+        bench.tick(1);
+        assertClose(helper, before + 0.018 + 0.03, bench.vitals.maxMana[0], "max mana after a cast near death");
+
+        bench.vitals.maxMana[0] = 1_000_000;
+        bench.cast(look, 1);
+        bench.tick(1);
+        helper.assertValueEqual(bench.vitals.maxMana[0], 1_000_000.0, "max mana at the limit");
+        finish(helper, bench.caster);
+    }
+
+    @GameTest
+    public void practiceShortensChantsAndSurvivesDeathAndRejoin(GameTestHelper helper) {
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "student");
+        ServerPlayer player = join(helper, profile);
+        List<Rune> bolt = List.of(Rune.SHOOT, Rune.DAMAGE, Rune.DAMAGE);
+        helper.assertValueEqual(Growth.slots(player), 1, "slots of a beginner");
+        for (int i = 0; i < Growth.SPELL_MASTERY; i++) Growth.practice(player, bolt, 1);
+        Growth growth = Growth.of(player);
+        helper.assertValueEqual(growth.runes.get(Rune.DAMAGE), Growth.SPELL_MASTERY, "repeated runes should count once per cast");
+        helper.assertValueEqual(growth.phrase(Rune.SHOOT), Rune.SHOOT.phrase(true), "familiar phrase");
+        helper.assertValueEqual(growth.phrase(Rune.PUSH), Rune.PUSH.phrase(false), "unfamiliar phrase");
+        helper.assertFalse(growth.isSilent(bolt), "runes are not familiar enough yet");
+        for (int i = Growth.SPELL_MASTERY; i < Growth.RUNE_MASTERY; i++) Growth.practice(player, bolt, 1);
+        helper.assertTrue(growth.isSilent(bolt), "mastered spell should need no chant");
+        helper.assertFalse(growth.isSilent(List.of(Rune.SHOOT, Rune.DAMAGE)), "changed spell should start over");
+        helper.assertValueEqual(growth.phraseTicks(Rune.SHOOT), 7, "ticks of a mastered rune");
+        helper.assertValueEqual(Growth.slots(player), 4, "slots after practice");
+
+        ServerPlayer revived = players(helper).respawn(player, false, Entity.RemovalReason.KILLED);
+        helper.assertTrue(Growth.of(revived).isSilent(bolt), "practice should survive death");
+        helper.assertValueEqual(Growth.slots(revived), 4, "slots after death");
+        players(helper).remove(revived);
+        ServerPlayer rejoined = join(helper, profile);
+        helper.assertTrue(Growth.of(rejoined).isSilent(bolt), "practice should survive rejoining");
+        helper.assertValueEqual(Growth.slots(rejoined), 4, "slots after rejoining");
+        finish(helper, rejoined);
+    }
+
+    @GameTest
+    public void masteredSpellRunsWithoutChant(GameTestHelper helper) {
+        ServerPlayer caster = join(helper, new GameProfile(UUID.randomUUID(), "master"));
+        VITALS.maxMana[PlayerVitals.id(caster)] = VITALS.mana[PlayerVitals.id(caster)] = 1000;
+        List<Rune> spell = List.of(Rune.SELF, Rune.DAMAGE);
+        Growth growth = Growth.of(caster);
+        for (Rune rune : spell) growth.runes.put(rune, Growth.RUNE_MASTERY);
+        growth.spells.put(Growth.key(spell), Growth.SPELL_MASTERY);
+        ItemStack book = new ItemStack(Items.BOOK);
+        caster.setItemInHand(InteractionHand.MAIN_HAND, book);
+        for (int i = 0; i < 3; i++) PlayerCasts.chant(caster, book, spell, new MagicConfig());
+        helper.runAfterDelay(PlayerCasts.SILENT_TICKS + 2, () -> {
+            helper.assertValueEqual(caster.getHealth(), 16f, "health after mashing the cast key");
+            helper.assertValueEqual(caster.getAttached(PlayerCasts.CIRCLE).phrase(), 2, "circle should appear finished");
+            finish(helper, caster);
         });
     }
 

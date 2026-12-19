@@ -26,6 +26,6 @@ record VitalsData(double maxMana, double mana, double manaRegen, double maxLife,
 
     /** 1~1,000,000. 지수에 난수를 넣으므로 1~10과 100,000~1,000,000이 나올 확률이 같다. */
     private static double rollMax(RandomSource random) {
-        return Math.pow(1_000_000, random.nextDouble());
+        return Math.pow(VitalsSystem.MAX, random.nextDouble());
     }
 }

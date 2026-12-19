@@ -18,6 +18,9 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
+import pangch.pangchMagicMod.MagicConfig;
+import pangch.pangchMagicMod.spell.Growth;
+import pangch.pangchMagicMod.spell.PlayerCasts;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.List;
@@ -42,17 +45,25 @@ public class SpellTableGameTest {
 
         ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
         player.setItemInHand(InteractionHand.OFF_HAND, book);
-        SpellTableMenu.save(player, BOLT);
-        helper.assertValueEqual(SpellBookItem.runes(book), List.<Rune>of(), "runes saved without opening the table");
+        SpellTableMenu.save(player, 0, BOLT);
+        helper.assertFalse(book.has(MagicContent.RUNES), "runes saved without opening the table");
 
         helper.useBlock(TABLE, player);
-        SpellTableMenu.save(player, BOLT);
-        helper.assertValueEqual(SpellBookItem.runes(book), BOLT, "runes saved at the table");
-        SpellTableMenu.save(player, List.of());
+        SpellTableMenu.save(player, 0, BOLT);
+        helper.assertValueEqual(SpellBookItem.runes(book, 0), BOLT, "runes saved at the table");
+        SpellTableMenu.save(player, 1, BOLT);
+        SpellTableMenu.save(player, -1, BOLT);
+        helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT), "spells after writing to locked slots");
+        player.setAttached(Growth.SLOTS, 3);
+        SpellTableMenu.save(player, 2, BOLT);
+        helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT, List.<Rune>of(), BOLT), "spells after skipping a slot");
+        SpellTableMenu.save(player, 2, List.of());
+        helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT), "empty slots at the end should be dropped");
+        SpellTableMenu.save(player, 0, List.of());
         helper.assertFalse(book.has(MagicContent.RUNES), "saving no runes should clear the book");
 
         player.snapTo(helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 20, 0), 0, 0);
-        SpellTableMenu.save(player, BOLT);
+        SpellTableMenu.save(player, 0, BOLT);
         helper.assertFalse(book.has(MagicContent.RUNES), "runes saved from far away");
 
         players(helper).remove(player);
@@ -62,16 +73,20 @@ public class SpellTableGameTest {
     @GameTest
     public void runesSurviveSavingAndOversizedRequestsAreRejected(GameTestHelper helper) {
         ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
-        book.set(MagicContent.RUNES, BOLT);
+        List<List<Rune>> spells = List.of(BOLT, List.of(), List.of(Rune.SELF));
+        book.set(MagicContent.RUNES, spells);
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = ItemStack.CODEC.encodeStart(ops, book).getOrThrow();
         helper.assertTrue(saved.toString().contains("shoot"), "runes should be saved by name");
-        helper.assertValueEqual(SpellBookItem.runes(ItemStack.CODEC.parse(ops, saved).getOrThrow()), BOLT, "runes after loading");
+        helper.assertValueEqual(SpellBookItem.spells(ItemStack.CODEC.parse(ops, saved).getOrThrow()), spells, "spells after loading");
+        Tag oldBook = Rune.LIST_CODEC.encodeStart(ops, BOLT).getOrThrow();
+        helper.assertValueEqual(MagicContent.RUNES.codec().parse(ops, oldBook).getOrThrow(), List.of(BOLT), "book from before slots");
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        SaveRunesPayload.CODEC.encode(buf, new SaveRunesPayload(BOLT));
+        SaveRunesPayload.CODEC.encode(buf, new SaveRunesPayload(0, BOLT));
         helper.assertValueEqual(SaveRunesPayload.CODEC.decode(buf).runes(), BOLT, "runes after sending");
 
+        buf.writeVarInt(0);
         buf.writeVarInt(Rune.MAX_RUNES + 1);
         for (int i = 0; i <= Rune.MAX_RUNES; i++) buf.writeEnum(Rune.SELF);
         try {
@@ -81,6 +96,24 @@ public class SpellTableGameTest {
             return;
         }
         helper.fail("oversized rune list was accepted");
+    }
+
+    @GameTest
+    public void castsOnlyFromOwnSlots(GameTestHelper helper) {
+        ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "borrower"));
+        ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
+        book.set(MagicContent.RUNES, List.of(List.of(Rune.WAIT), List.of(Rune.WAIT)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, book);
+        SpellBookItem.cast(player, 1, new MagicConfig());
+        helper.runAfterDelay(2, () -> {
+            helper.assertFalse(player.hasAttached(PlayerCasts.CIRCLE), "locked slot should not be cast");
+            SpellBookItem.cast(player, 0, new MagicConfig());
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(player.hasAttached(PlayerCasts.CIRCLE), "own slot should be cast");
+                players(helper).remove(player);
+                helper.succeed();
+            });
+        });
     }
 
     @GameTest

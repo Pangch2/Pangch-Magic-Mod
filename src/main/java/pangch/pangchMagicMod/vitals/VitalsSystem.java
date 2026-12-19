@@ -2,6 +2,9 @@ package pangch.pangchMagicMod.vitals;
 
 public final class VitalsSystem {
 
+    static final double MAX = 1_000_000;
+    /** 임시 값. 쓴 마나 중 최대치로 쌓이는 비율 */
+    private static final double MANA_GROWTH = 0.01;
     static final int WEAK_TICKS = 5 * 60 * 20;
     private static final double WEAK_SCALE = 0.5;
     private static final double SECONDS_PER_TICK = 1 / 20.0;
@@ -20,6 +23,11 @@ public final class VitalsSystem {
     public static boolean spendMana(Vitals v, int id, double cost) {
         v.mana[id] = Math.max(0, v.mana[id] - cost);
         return v.mana[id] > 0;
+    }
+
+    /** 쓴 마나가 많을수록 최대 마나가 는다. */
+    public static void growMana(Vitals v, int id, double effort) {
+        v.maxMana[id] = Math.min(MAX, v.maxMana[id] + effort * MANA_GROWTH);
     }
 
     public static boolean isDepleted(Vitals v, int id) {

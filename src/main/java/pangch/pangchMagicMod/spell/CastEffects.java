@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
@@ -24,6 +25,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import pangch.pangchMagicMod.PangchMagicMod;
+import pangch.pangchMagicMod.vitals.Vitals;
+import pangch.pangchMagicMod.vitals.VitalsSystem;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -45,7 +48,7 @@ final class CastEffects {
     /** 주변 사람은 머리 위의 글자로, 시전자는 화면 아래의 글자로 구절을 본다. */
     static void speak(Casts c, int id) {
         showCircle(c, id);
-        Component phrase = c.chant[id][c.phrase[id]].phrase();
+        Component phrase = Growth.of(c.caster[id]).phrase(c.chant[id][c.phrase[id]]);
         c.caster[id].sendOverlayMessage(phrase);
         boolean first = c.bubble[id] == null;
         if (first) {
@@ -84,6 +87,17 @@ final class CastEffects {
 
     static void tellInterrupted(ServerPlayer caster) {
         caster.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.cast_interrupted"));
+    }
+
+    /** 성장 배율 (임시 값). 싸우는 중이면 3배, 체력이나 마나가 바닥나 목숨이 위태로우면 5배다. */
+    static double danger(ServerPlayer caster, Vitals vitals, int vitalsId) {
+        if (caster.getHealth() <= caster.getMaxHealth() * 0.3 || vitals.mana[vitalsId] <= VitalsSystem.maxMana(vitals, vitalsId) * 0.1) return 5;
+        // 나를 때린 상대는 5초가 지나면 게임이 지우지만, 내가 때린 상대는 시각을 직접 확인해야 한다.
+        LivingEntity attacker = caster.getLastHurtByMob();
+        LivingEntity victim = caster.getLastHurtMob();
+        boolean fighting = attacker != null && attacker != caster
+                || (victim instanceof Enemy || victim instanceof Player) && caster.tickCount - caster.getLastHurtMobTimestamp() < 100;
+        return fighting ? 3 : 1;
     }
 
     static void look(Casts c, int id, double range) {
@@ -162,6 +176,8 @@ final class CastEffects {
         if (target.hurtServer(level, new DamageSource(
                 level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SPELL), caster, caster), (float) amount)) {
             sendEffect(level, Op.DAMAGE, amount, center, center);
+            // 화살처럼 시전자가 때린 것으로 남긴다. 전투 중인지 판단할 때 쓴다.
+            if (target != caster) caster.setLastHurtMob(target);
         }
     }
 

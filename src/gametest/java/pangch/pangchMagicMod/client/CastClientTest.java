@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import pangch.pangchMagicMod.spell.Growth;
 import pangch.pangchMagicMod.vitals.PlayerVitals;
 
 /** 실제 키로 마법을 시전하고 취소하고, 마나가 바닥나 죽는다. 영창과 이펙트는 스크린샷으로 남긴다. */
@@ -16,11 +17,18 @@ public class CastClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             // 최대 마나가 무작위라 서바이벌에서는 시전하다 죽을 수 있다.
             world.getServer().runCommand("gamemode creative @a");
-            world.getServer().runCommand("give @a pangch-magic-mod:spell_book[pangch-magic-mod:runes=[shoot,damage,push]]");
+            world.getServer().runCommand("give @a pangch-magic-mod:spell_book[pangch-magic-mod:runes=[[self,damage],[shoot,damage,push]]]");
+            world.getServer().runOnServer(server -> world.getConnection().getServerPlayer().setAttached(Growth.SLOTS, 3));
             world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 25");
             world.getServer().runCommand("execute at @p run summon husk ~ ~ ~10 {NoAI:1b,PersistenceRequired:1b}");
             context.waitTicks(20);
 
+            context.getInput().pressKey(PangchMagicModClient.SELECT);
+            context.waitForScreen(SlotScreen.class);
+            context.waitTicks(2);
+            context.takeScreenshot("slot-screen");
+            RuneScreenClientTest.click(context, 1);
+            check("choosing a spell should close the screen", context.computeOnClient(client -> client.gui.screen() == null));
             context.getInput().pressKey(PangchMagicModClient.CAST);
             context.waitTicks(30);
             context.takeScreenshot("chant-first-person");
@@ -55,6 +63,7 @@ public class CastClientTest implements FabricClientGameTest {
             context.waitFor(client -> client.player != null && client.player.isAlive());
             context.waitTicks(5);
             check("aging must not carry over to the next life", context.computeOnClient(client -> !client.player.hasAttached(PlayerVitals.AGED)));
+            check("slots must carry over to the next life", context.computeOnClient(client -> Growth.slots(client.player) == 3));
         }
     }
 
