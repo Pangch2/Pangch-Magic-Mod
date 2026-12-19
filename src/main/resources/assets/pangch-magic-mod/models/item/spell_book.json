@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "pangch-magic-mod:item/spell_book"
+  }
+}

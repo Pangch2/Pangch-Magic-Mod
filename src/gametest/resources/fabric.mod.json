@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "pangch-magic-mod-test",
+  "version": "1.0.0",
+  "name": "Pangch Magic Mod Test",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "pangch.pangchMagicMod.vitals.VitalsGameTest",
+      "pangch.pangchMagicMod.spell.CastGameTest",
+      "pangch.pangchMagicMod.craft.SpellTableGameTest"
+    ],
+    "fabric-client-gametest": [
+      "pangch.pangchMagicMod.client.RuneScreenClientTest",
+      "pangch.pangchMagicMod.client.CastClientTest"
+    ]
+  },
+  "depends": {
+    "pangch-magic-mod": "*"
+  }
+}

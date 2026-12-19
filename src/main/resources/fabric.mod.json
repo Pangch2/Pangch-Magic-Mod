@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "pangch-magic-mod",
+  "version": "${version}",
+  "name": "Pangch-Magic-Mod",
+  "description": "Magic~",
+  "authors": [],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/pangch-magic-mod/mod-icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-datagen": [
+      "pangch.pangchMagicMod.client.PangchMagicModDataGenerator"
+    ],
+    "client": [
+      "pangch.pangchMagicMod.client.PangchMagicModClient"
+    ],
+    "main": [
+      "pangch.pangchMagicMod.PangchMagicMod"
+    ]
+  },
+  "mixins": [
+    "pangch-magic-mod.mixins.json",
+    {
+      "config": "pangch-magic-mod.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}

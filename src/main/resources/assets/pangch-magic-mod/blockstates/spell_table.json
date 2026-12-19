@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "pangch-magic-mod:block/spell_table"
+    }
+  }
+}

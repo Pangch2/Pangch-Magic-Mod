@@ -1,0 +1,64 @@
+package pangch.pangchMagicMod.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.core.BlockPos;
+import pangch.pangchMagicMod.craft.SpellBookItem;
+import pangch.pangchMagicMod.spell.Rune;
+
+import java.util.List;
+
+/** 실제 클라이언트로 제작대를 열어 룬을 놓고 저장한다. 화면은 스크린샷으로 남긴다. */
+public class RuneScreenClientTest implements FabricClientGameTest {
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        context.runOnClient(client -> client.getLanguageManager().setSelected("ko_kr"));
+        context.runOnClient(client -> client.reloadResourcePacks());
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            BlockPos table = context.computeOnClient(client -> client.player.blockPosition().offset(0, 0, 2));
+            world.getServer().runCommand("setblock %d %d %d pangch-magic-mod:spell_table".formatted(table.getX(), table.getY(), table.getZ()));
+            world.getServer().runCommand("give @a pangch-magic-mod:spell_book");
+            world.getServer().runCommand("give @a pangch-magic-mod:spell_table");
+            world.getConnection().waitForClientboundPackets();
+            context.getInput().lookAt(table);
+            context.waitTicks(40);
+            context.takeScreenshot("spell-table-block");
+
+            open(context);
+            for (Rune rune : List.of(Rune.SELF, Rune.PULL, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT)) click(context, rune.ordinal());
+            click(context, Rune.values().length + 1);
+            click(context, Rune.values().length + 20);
+            context.takeScreenshot("rune-screen");
+            context.clickScreenButton("gui.pangch-magic-mod.save");
+            world.getConnection().waitForServerboundPackets();
+            List<Rune> saved = world.getServer().computeOnServer(server -> SpellBookItem.runes(world.getConnection().getServerPlayer().getMainHandItem()));
+            if (!saved.equals(List.of(Rune.SELF, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT))) throw new AssertionError("saved " + saved);
+
+            world.getConnection().waitForClientboundPackets();
+            open(context);
+            context.waitTicks(2);
+            context.takeScreenshot("rune-screen-reopened");
+        }
+    }
+
+    /** 화면에 놓인 순서로 센 칸을 실제 마우스로 누른다. */
+    private static void click(ClientGameTestContext context, int index) {
+        double[] cursor = context.computeOnClient(client -> {
+            AbstractWidget cell = (AbstractWidget) client.gui.screen().children().get(index);
+            double scale = client.getWindow().getGuiScale();
+            return new double[]{(cell.getX() + cell.getWidth() / 2.0) * scale, (cell.getY() + cell.getHeight() / 2.0) * scale};
+        });
+        context.getInput().setCursorPos(cursor[0], cursor[1]);
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTick();
+    }
+
+    private static void open(ClientGameTestContext context) {
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitForScreen(RuneScreen.class);
+    }
+}

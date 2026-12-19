@@ -1,0 +1,105 @@
+package pangch.pangchMagicMod.craft;
+
+import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+import pangch.pangchMagicMod.spell.Rune;
+
+import java.util.List;
+import java.util.UUID;
+
+import static pangch.pangchMagicMod.TestPlayers.join;
+import static pangch.pangchMagicMod.TestPlayers.players;
+
+public class SpellTableGameTest {
+
+    private static final BlockPos TABLE = new BlockPos(2, 1, 2);
+    private static final List<Rune> BOLT = List.of(Rune.SHOOT, Rune.DAMAGE, Rune.PUSH);
+
+    @GameTest
+    public void savesOnlyAtTheTableWithABook(GameTestHelper helper) {
+        ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "crafter"));
+        player.snapTo(helper.absoluteVec(new Vec3(1.5, 1, 1.5)), 0, 0);
+        helper.setBlock(TABLE, MagicContent.SPELL_TABLE);
+
+        helper.useBlock(TABLE, player);
+        helper.assertFalse(player.containerMenu instanceof SpellTableMenu, "table should not open without a book");
+
+        ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
+        player.setItemInHand(InteractionHand.OFF_HAND, book);
+        SpellTableMenu.save(player, BOLT);
+        helper.assertValueEqual(SpellBookItem.runes(book), List.<Rune>of(), "runes saved without opening the table");
+
+        helper.useBlock(TABLE, player);
+        SpellTableMenu.save(player, BOLT);
+        helper.assertValueEqual(SpellBookItem.runes(book), BOLT, "runes saved at the table");
+        SpellTableMenu.save(player, List.of());
+        helper.assertFalse(book.has(MagicContent.RUNES), "saving no runes should clear the book");
+
+        player.snapTo(helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 20, 0), 0, 0);
+        SpellTableMenu.save(player, BOLT);
+        helper.assertFalse(book.has(MagicContent.RUNES), "runes saved from far away");
+
+        players(helper).remove(player);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void runesSurviveSavingAndOversizedRequestsAreRejected(GameTestHelper helper) {
+        ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
+        book.set(MagicContent.RUNES, BOLT);
+        RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        Tag saved = ItemStack.CODEC.encodeStart(ops, book).getOrThrow();
+        helper.assertTrue(saved.toString().contains("shoot"), "runes should be saved by name");
+        helper.assertValueEqual(SpellBookItem.runes(ItemStack.CODEC.parse(ops, saved).getOrThrow()), BOLT, "runes after loading");
+
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        SaveRunesPayload.CODEC.encode(buf, new SaveRunesPayload(BOLT));
+        helper.assertValueEqual(SaveRunesPayload.CODEC.decode(buf).runes(), BOLT, "runes after sending");
+
+        buf.writeVarInt(Rune.MAX_RUNES + 1);
+        for (int i = 0; i <= Rune.MAX_RUNES; i++) buf.writeEnum(Rune.SELF);
+        try {
+            SaveRunesPayload.CODEC.decode(buf);
+        } catch (DecoderException expected) {
+            helper.succeed();
+            return;
+        }
+        helper.fail("oversized rune list was accepted");
+    }
+
+    @GameTest
+    public void recipesAndDropWork(GameTestHelper helper) {
+        ItemStack book = new ItemStack(Items.BOOK), shard = new ItemStack(Items.AMETHYST_SHARD), obsidian = new ItemStack(Items.OBSIDIAN);
+        assertCrafts(helper, CraftingInput.of(2, 1, List.of(book, shard)), new ItemStack(MagicContent.SPELL_BOOK));
+        assertCrafts(helper, CraftingInput.of(3, 3, List.of(ItemStack.EMPTY, book, ItemStack.EMPTY, shard, obsidian, shard, obsidian, obsidian, obsidian)),
+                new ItemStack(MagicContent.SPELL_TABLE));
+
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        helper.assertTrue(pickaxe.isCorrectToolForDrops(MagicContent.SPELL_TABLE.defaultBlockState()), "pickaxe should mine the table");
+        List<ItemStack> drops = Block.getDrops(MagicContent.SPELL_TABLE.defaultBlockState(), helper.getLevel(), helper.absolutePos(TABLE), null, null, pickaxe);
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(MagicContent.SPELL_TABLE.asItem()), "table should drop itself");
+        helper.succeed();
+    }
+
+    private static void assertCrafts(GameTestHelper helper, CraftingInput input, ItemStack expected) {
+        ItemStack result = helper.getLevel().getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input)).orElse(ItemStack.EMPTY);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(result, expected), "expected " + expected + " but got " + result);
+    }
+}

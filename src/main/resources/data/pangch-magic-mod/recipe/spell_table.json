@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "minecraft:obsidian",
+    "B": "minecraft:book",
+    "A": "minecraft:amethyst_shard"
+  },
+  "pattern": [
+    " B ",
+    "A#A",
+    "###"
+  ],
+  "result": {
+    "id": "pangch-magic-mod:spell_table"
+  }
+}

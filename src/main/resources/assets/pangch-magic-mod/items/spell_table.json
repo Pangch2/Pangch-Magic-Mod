@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "pangch-magic-mod:block/spell_table"
+  }
+}
