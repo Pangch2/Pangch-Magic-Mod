@@ -4,7 +4,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.InputWithModifiers;
@@ -29,11 +28,13 @@ import java.util.function.Supplier;
 /** 룬을 순서대로 놓아 마법을 만드는 화면. 위의 룬을 누르면 끝에 놓이고, 놓인 룬을 누르면 빠진다. 슬롯마다 마법 하나를 만든다. */
 final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
 
-    private static final Identifier SLOT = Identifier.withDefaultNamespace("container/slot");
+    static final Identifier SLOT = PangchMagicMod.id("ui/slot");
+    static final Identifier PANEL = PangchMagicMod.id("ui/panel");
     private static final int CELL = 18;
     private static final int COLUMNS = 9;
-    private static final int LEFT = 7;
-    private static final int LABEL_COLOR = 0xFF404040;
+    private static final int LEFT = 140;
+    private static final int LABEL_COLOR = 0xFFC9C4F0;
+    static final int TITLE_COLOR = 0xFFF0C75E;
 
     /** 슬롯마다 놓인 룬. 저장하기 전까지는 마법서를 바꾸지 않는다. */
     private final List<List<Rune>> placed = new ArrayList<>();
@@ -43,7 +44,7 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     private int slot;
 
     RuneScreen(SpellTableMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 176, 160);
+        super(menu, inventory, title, 310, 164);
         book = SpellBookItem.held(inventory.player);
         for (int i = 0; i < Growth.slots(inventory.player); i++) {
             placed.add(new ArrayList<>(SpellBookItem.runes(book, i)));
@@ -56,15 +57,15 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     protected void init() {
         super.init();
         for (Rune rune : Rune.values()) {
-            addRenderableWidget(new RuneButton(rune.ordinal(), 18, !Growth.knows(minecraft.player, rune), () -> rune, () -> {
+            addRenderableWidget(new RuneButton(rune.ordinal(), 22, !Growth.knows(minecraft.player, rune), () -> rune, () -> {
                 if (runes().size() < Rune.MAX_RUNES) runes().add(rune);
             }));
         }
         for (int i = 0; i < Rune.MAX_RUNES; i++) {
             int index = i;
-            addRenderableWidget(new RuneButton(index, 71, false, () -> index < runes().size() ? runes().get(index) : null, () -> runes().remove(index)));
+            addRenderableWidget(new RuneButton(index, 76, false, () -> index < runes().size() ? runes().get(index) : null, () -> runes().remove(index)));
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.pangch-magic-mod.save"), button -> {
+        addRenderableWidget(new MagicButton(leftPos + LEFT + 56, topPos + 135, COLUMNS * CELL - 56, 20, "button", Component.translatable("gui.pangch-magic-mod.save"), button -> {
             for (int i = 0; i < placed.size(); i++) {
                 // 구절을 쓴 뒤에 뺀 룬이 있을 수 있다.
                 phrases.get(i).keySet().retainAll(placed.get(i));
@@ -72,19 +73,19 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
                 ClientPlayNetworking.send(new SaveRunesPayload(i, List.copyOf(placed.get(i)), Map.copyOf(phrases.get(i))));
             }
             onClose();
-        }).bounds(leftPos + LEFT + 56, topPos + 132, COLUMNS * CELL - 56, 20).build());
+        }));
         if (placed.size() > 1) {
             addSlotButton("<", 2, -1);
             addSlotButton(">", 1, 1);
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.pangch-magic-mod.write_chant"), button -> {
+        addRenderableWidget(new MagicButton(leftPos + LEFT, topPos + 135, 54, 20, "button", Component.translatable("gui.pangch-magic-mod.write_chant"), button -> {
             if (!runes().isEmpty()) minecraft.gui.setScreen(new ChantScreen(this, runes(), phrases.get(slot)));
-        }).bounds(leftPos + LEFT, topPos + 132, 54, 20).build());
+        }));
     }
 
     private void addSlotButton(String label, int fromRight, int step) {
-        addRenderableWidget(Button.builder(Component.literal(label), button -> slot = Math.floorMod(slot + step, placed.size()))
-                .bounds(leftPos + LEFT + COLUMNS * CELL - fromRight * 14, topPos + 57, 13, 13).build());
+        addRenderableWidget(new MagicButton(leftPos + LEFT + COLUMNS * CELL - fromRight * 15, topPos + 60, 14, 14, "button",
+                Component.literal(label), button -> slot = Math.floorMod(slot + step, placed.size())));
     }
 
     private List<Rune> runes() {
@@ -94,18 +95,14 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics) {
         super.extractBackground(graphics);
-        int right = leftPos + imageWidth;
-        int bottom = topPos + imageHeight;
-        graphics.fill(leftPos, topPos, right, bottom, 0xFF000000);
-        graphics.fill(leftPos + 1, topPos + 1, right - 1, bottom - 1, 0xFF555555);
-        graphics.fill(leftPos + 1, topPos + 1, right - 3, bottom - 3, 0xFFFFFFFF);
-        graphics.fill(leftPos + 3, topPos + 3, right - 3, bottom - 3, 0xFFC6C6C6);
+        graphics.blitSprite(GuiPipeline.TEXTURED, PANEL, leftPos, topPos, imageWidth, imageHeight);
+        MagicCircle.draw(graphics, runes(), leftPos + 74, topPos + 88, 64, minecraft.level.getGameTime() + graphics.partialTicks());
     }
 
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics) {
-        graphics.text(font, title, LEFT + 1, 6, LABEL_COLOR, false);
-        graphics.text(font, Component.translatable("gui.pangch-magic-mod.spell", slot + 1, runes().size(), Rune.MAX_RUNES), LEFT + 1, 60, LABEL_COLOR, false);
+        graphics.text(font, title, 10, 9, TITLE_COLOR, false);
+        graphics.text(font, Component.translatable("gui.pangch-magic-mod.spell", slot + 1, runes().size(), Rune.MAX_RUNES), LEFT + 1, 63, LABEL_COLOR, false);
     }
 
     /** 룬 한 칸. 놓인 룬은 계속 바뀌므로 그릴 때마다 읽는다. */

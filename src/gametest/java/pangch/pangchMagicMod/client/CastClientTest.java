@@ -7,6 +7,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import pangch.pangchMagicMod.spell.Growth;
+import pangch.pangchMagicMod.spell.PlayerCasts;
 import pangch.pangchMagicMod.vitals.PlayerVitals;
 
 /** 실제 키로 마법을 시전하고 취소하고, 마나가 바닥나 죽는다. 영창과 이펙트는 스크린샷으로 남긴다. */
@@ -37,12 +38,14 @@ public class CastClientTest implements FabricClientGameTest {
             assertHuskHealth(world, 20);
             check("effects without a spell", SpellEffects.PARTICLES.count == 0);
 
-            world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 5");
+            world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 12 5");
+            // 마법진이 유리를 지우지 않는지 스크린샷으로 본다.
+            world.getServer().runCommand("execute at @p run fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:glass");
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             context.getInput().pressKey(PangchMagicModClient.CAST);
             context.waitTicks(50);
             context.takeScreenshot("chant-third-person");
-            context.waitFor(client -> SpellEffects.PARTICLES.count > 0);
+            context.waitFor(client -> MagicCircle.finished(client.player.getAttached(PlayerCasts.CIRCLE)));
             context.waitTicks(5);
             context.takeScreenshot("bolt");
             context.waitTicks(6);
