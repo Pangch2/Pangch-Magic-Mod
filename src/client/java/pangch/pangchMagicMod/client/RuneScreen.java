@@ -21,7 +21,9 @@ import pangch.pangchMagicMod.spell.Growth;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /** 룬을 순서대로 놓아 마법을 만드는 화면. 위의 룬을 누르면 끝에 놓이고, 놓인 룬을 누르면 빠진다. 슬롯마다 마법 하나를 만든다. */
@@ -35,13 +37,18 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
 
     /** 슬롯마다 놓인 룬. 저장하기 전까지는 마법서를 바꾸지 않는다. */
     private final List<List<Rune>> placed = new ArrayList<>();
+    /** 슬롯마다 직접 쓴 구절 */
+    private final List<Map<Rune, String>> phrases = new ArrayList<>();
     private final ItemStack book;
     private int slot;
 
     RuneScreen(SpellTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 160);
         book = SpellBookItem.held(inventory.player);
-        for (int i = 0; i < Growth.slots(inventory.player); i++) placed.add(new ArrayList<>(SpellBookItem.runes(book, i)));
+        for (int i = 0; i < Growth.slots(inventory.player); i++) {
+            placed.add(new ArrayList<>(SpellBookItem.runes(book, i)));
+            phrases.add(new HashMap<>(SpellBookItem.phrases(book, i)));
+        }
         slot = Math.min(SlotScreen.selected, placed.size() - 1);
     }
 
@@ -59,14 +66,20 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.pangch-magic-mod.save"), button -> {
             for (int i = 0; i < placed.size(); i++) {
-                if (!placed.get(i).equals(SpellBookItem.runes(book, i))) ClientPlayNetworking.send(new SaveRunesPayload(i, List.copyOf(placed.get(i))));
+                // 구절을 쓴 뒤에 뺀 룬이 있을 수 있다.
+                phrases.get(i).keySet().retainAll(placed.get(i));
+                if (placed.get(i).equals(SpellBookItem.runes(book, i)) && phrases.get(i).equals(SpellBookItem.phrases(book, i))) continue;
+                ClientPlayNetworking.send(new SaveRunesPayload(i, List.copyOf(placed.get(i)), Map.copyOf(phrases.get(i))));
             }
             onClose();
-        }).bounds(leftPos + LEFT, topPos + 132, COLUMNS * CELL, 20).build());
+        }).bounds(leftPos + LEFT + 56, topPos + 132, COLUMNS * CELL - 56, 20).build());
         if (placed.size() > 1) {
             addSlotButton("<", 2, -1);
             addSlotButton(">", 1, 1);
         }
+        addRenderableWidget(Button.builder(Component.translatable("gui.pangch-magic-mod.write_chant"), button -> {
+            if (!runes().isEmpty()) minecraft.gui.setScreen(new ChantScreen(this, runes(), phrases.get(slot)));
+        }).bounds(leftPos + LEFT, topPos + 132, 54, 20).build());
     }
 
     private void addSlotButton(String label, int fromRight, int step) {

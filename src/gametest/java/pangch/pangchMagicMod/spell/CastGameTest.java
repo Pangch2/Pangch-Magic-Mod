@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
@@ -25,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static pangch.pangchMagicMod.TestPlayers.join;
@@ -52,9 +54,13 @@ public class CastGameTest {
         }
 
         ItemStack chant(Rune... runes) {
+            return chant(Map.of(), runes);
+        }
+
+        ItemStack chant(Map<Rune, String> phrases, Rune... runes) {
             ItemStack book = new ItemStack(Items.BOOK);
             caster.setItemInHand(InteractionHand.MAIN_HAND, book);
-            casts.startChant(casts.start(caster, Rune.compile(List.of(runes)), 0, 1), runes, book);
+            casts.startChant(casts.start(caster, Rune.compile(List.of(runes)), 0, 1), List.of(runes), phrases, book);
             return book;
         }
 
@@ -213,6 +219,20 @@ public class CastGameTest {
     }
 
     @GameTest
+    public void writtenPhrasesReplaceTheUsualOnes(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1000);
+        bench.chant(Map.of(Rune.SELF, "%s 나를 보라"), Rune.SELF, Rune.WAIT);
+        bench.tick(1);
+        Component written = bench.casts.bubble[0].getText();
+        helper.assertValueEqual(written.getString(), "%s 나를 보라", "written phrase");
+        helper.assertValueEqual(written.getStyle(), Rune.SELF.phrase(false).getStyle(), "written phrase keeps the color of its rune");
+        bench.tick(CastSystem.TICKS_PER_PHRASE);
+        helper.assertValueEqual(bench.casts.bubble[0].getText(), Rune.WAIT.phrase(false), "phrase that was not written");
+        bench.casts.release(0);
+        finish(helper, bench.caster);
+    }
+
+    @GameTest
     public void chantNeedsTheBookInEitherHand(GameTestHelper helper) {
         Bench bench = new Bench(helper, 1000);
         ItemStack book = bench.chant(Rune.SELF, Rune.WAIT);
@@ -236,7 +256,7 @@ public class CastGameTest {
         VITALS.maxMana[PlayerVitals.id(caster)] = VITALS.mana[PlayerVitals.id(caster)] = 1000;
         ItemStack book = new ItemStack(Items.BOOK);
         caster.setItemInHand(InteractionHand.MAIN_HAND, book);
-        for (int i = 0; i < 3; i++) PlayerCasts.chant(caster, book, List.of(Rune.SELF, Rune.DAMAGE), new MagicConfig());
+        for (int i = 0; i < 3; i++) PlayerCasts.chant(caster, book, List.of(Rune.SELF, Rune.DAMAGE), Map.of(), new MagicConfig());
         helper.runAfterDelay(CastSystem.TICKS_PER_PHRASE * 2 + 5, () -> {
             helper.assertValueEqual(caster.getHealth(), 16f, "health after casting three times at once");
             finish(helper, caster);
@@ -448,9 +468,10 @@ public class CastGameTest {
         for (int i = 0; i < Growth.SPELL_MASTERY; i++) Growth.practice(player, bolt, 1);
         Growth growth = Growth.of(player);
         helper.assertValueEqual(growth.runes.get(Rune.DAMAGE), Growth.SPELL_MASTERY, "repeated runes should count once per cast");
-        helper.assertValueEqual(growth.phrase(Rune.SHOOT), Rune.SHOOT.phrase(true), "familiar phrase");
-        helper.assertValueEqual(growth.phrase(Rune.PUSH), Rune.PUSH.phrase(false), "unfamiliar phrase");
+        helper.assertValueEqual(growth.phrase(Rune.SHOOT, Map.of()), Rune.SHOOT.phrase(true), "familiar phrase");
+        helper.assertValueEqual(growth.phrase(Rune.PUSH, Map.of()), Rune.PUSH.phrase(false), "unfamiliar phrase");
         helper.assertFalse(growth.isSilent(bolt), "runes are not familiar enough yet");
+        helper.assertTrue(Growth.canRephrase(player, Rune.SHOOT) && !Growth.canRephrase(player, Rune.PUSH), "only familiar runes can be rephrased");
         for (int i = Growth.SPELL_MASTERY; i < Growth.RUNE_MASTERY; i++) Growth.practice(player, bolt, 1);
         helper.assertTrue(growth.isSilent(bolt), "mastered spell should need no chant");
         helper.assertFalse(growth.isSilent(List.of(Rune.SHOOT, Rune.DAMAGE)), "changed spell should start over");
@@ -465,6 +486,7 @@ public class CastGameTest {
         ServerPlayer rejoined = join(helper, profile);
         helper.assertTrue(Growth.of(rejoined).isSilent(bolt), "practice should survive rejoining");
         helper.assertValueEqual(Growth.slots(rejoined), 4, "slots after rejoining");
+        helper.assertTrue(Growth.canRephrase(rejoined, Rune.SHOOT), "familiar runes after rejoining");
         finish(helper, rejoined);
     }
 
@@ -478,7 +500,7 @@ public class CastGameTest {
         growth.spells.put(Growth.key(spell), Growth.SPELL_MASTERY);
         ItemStack book = new ItemStack(Items.BOOK);
         caster.setItemInHand(InteractionHand.MAIN_HAND, book);
-        for (int i = 0; i < 3; i++) PlayerCasts.chant(caster, book, spell, new MagicConfig());
+        for (int i = 0; i < 3; i++) PlayerCasts.chant(caster, book, spell, Map.of(), new MagicConfig());
         helper.runAfterDelay(PlayerCasts.SILENT_TICKS + 2, () -> {
             helper.assertValueEqual(caster.getHealth(), 16f, "health after mashing the cast key");
             helper.assertValueEqual(caster.getAttached(PlayerCasts.CIRCLE).phrase(), 2, "circle should appear finished");

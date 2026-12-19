@@ -1,14 +1,17 @@
 package pangch.pangchMagicMod.spell;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 룬 방식의 재료. 룬 하나는 기본 연산의 묶음이고 세기가 정해져 있다.
@@ -31,9 +34,18 @@ public enum Rune implements StringRepresentable {
     public static final int MAX_RUNES = 27;
     static final Codec<Rune> CODEC = StringRepresentable.fromEnum(Rune::values);
     public static final Codec<List<Rune>> LIST_CODEC = CODEC.listOf(0, MAX_RUNES);
+    private static final StreamCodec<FriendlyByteBuf, Rune> STREAM_CODEC = StreamCodec.of(
+            (buf, rune) -> buf.writeEnum(rune), buf -> buf.readEnum(Rune.class));
     /** 클라이언트가 보낸 값도 이 코덱으로 읽는다. 개수가 넘치거나 없는 룬이면 연결이 끊긴다. */
-    public static final StreamCodec<FriendlyByteBuf, List<Rune>> LIST_STREAM_CODEC = StreamCodec.<FriendlyByteBuf, Rune>of(
-            (buf, rune) -> buf.writeEnum(rune), buf -> buf.readEnum(Rune.class)).apply(ByteBufCodecs.list(MAX_RUNES));
+    public static final StreamCodec<FriendlyByteBuf, List<Rune>> LIST_STREAM_CODEC = STREAM_CODEC.apply(ByteBufCodecs.list(MAX_RUNES));
+
+    /** 제작자가 직접 쓴 구절의 최대 글자 수 */
+    public static final int MAX_PHRASE_LENGTH = 30;
+    /** 마법 하나에서 제작자가 직접 쓴 구절. 없는 룬은 정해진 구절을 읊는다. */
+    public static final Codec<Map<Rune, String>> PHRASES_CODEC = Codec.unboundedMap(CODEC, Codec.STRING.validate(
+            phrase -> phrase.length() <= MAX_PHRASE_LENGTH ? DataResult.success(phrase) : DataResult.error(() -> "phrase is too long")));
+    public static final StreamCodec<FriendlyByteBuf, Map<Rune, String>> PHRASES_STREAM_CODEC = ByteBufCodecs.map(HashMap::new,
+            STREAM_CODEC, ByteBufCodecs.stringUtf8(MAX_PHRASE_LENGTH), MAX_RUNES);
 
     /** 마력계열의 색. 지금은 모든 룬이 마력계열이다. */
     public static final int MANA_COLOR = 0x8FE9FF;

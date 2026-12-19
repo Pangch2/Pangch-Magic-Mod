@@ -51,5 +51,9 @@
   "gui.pangch-magic-mod.locked_rune": "%s (learned at mana precision %s)",
   "message.pangch-magic-mod.learned_rune": "You have grasped the %s rune",
   "message.pangch-magic-mod.fizzled": "The spell you do not understand fell apart",
-  "message.pangch-magic-mod.unknown_rune_save": "Spell %s was not written: it has a rune you have not learned"
+  "message.pangch-magic-mod.unknown_rune_save": "Spell %s was not written: it has a rune you have not learned",
+  "gui.pangch-magic-mod.write_chant": "Chant",
+  "gui.pangch-magic-mod.chant": "Write the Chant",
+  "gui.pangch-magic-mod.unfamiliar_rune": "Needs %s casts",
+  "message.pangch-magic-mod.familiar_rune": "The %s rune is familiar enough to write your own phrase for it"
 }

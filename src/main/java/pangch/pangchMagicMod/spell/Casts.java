@@ -1,5 +1,6 @@
 package pangch.pangchMagicMod.spell;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
@@ -7,6 +8,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
 /** 실행 중인 마법 컴포넌트. 배열 인덱스가 엔티티 ID이고, spell이 null이면 빈 자리다. */
 public final class Casts {
@@ -18,6 +21,8 @@ public final class Casts {
     int[] vitals = new int[16];
     /** 영창할 구절. null이면 영창을 마쳤거나 영창이 없는 마법이다. */
     Rune[][] chant = new Rune[16][];
+    /** 룬마다 읊을 말. chant와 순서가 같다. */
+    Component[][] lines = new Component[16][];
     /** 다음에 읊을 구절의 위치 */
     int[] phrase = new int[16];
     /** 영창하는 동안 들고 있어야 하는 마법서 */
@@ -60,14 +65,18 @@ public final class Casts {
         return id;
     }
 
-    void startChant(int id, Rune[] phrases, ItemStack spellBook) {
-        chant[id] = phrases;
+    void startChant(int id, List<Rune> runes, Map<Rune, String> phrases, ItemStack spellBook) {
+        chant[id] = runes.toArray(Rune[]::new);
+        Growth growth = Growth.of(caster[id]);
+        lines[id] = new Component[runes.size()];
+        for (int i = 0; i < runes.size(); i++) lines[id][i] = growth.phrase(runes.get(i), phrases);
         phrase[id] = 0;
         book[id] = spellBook;
     }
 
     void endChant(int id) {
         chant[id] = null;
+        lines[id] = null;
         book[id] = null;
         if (bubble[id] != null) bubble[id].discard();
         bubble[id] = null;
@@ -90,6 +99,7 @@ public final class Casts {
         level = Arrays.copyOf(level, size);
         vitals = Arrays.copyOf(vitals, size);
         chant = Arrays.copyOf(chant, size);
+        lines = Arrays.copyOf(lines, size);
         phrase = Arrays.copyOf(phrase, size);
         book = Arrays.copyOf(book, size);
         bubble = Arrays.copyOf(bubble, size);

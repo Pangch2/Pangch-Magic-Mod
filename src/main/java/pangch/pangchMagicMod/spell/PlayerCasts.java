@@ -13,6 +13,7 @@ import pangch.pangchMagicMod.PangchMagicMod;
 import pangch.pangchMagicMod.vitals.PlayerVitals;
 
 import java.util.List;
+import java.util.Map;
 
 /** 플레이어가 마법을 시전하고 멈추는 입구 */
 public final class PlayerCasts {
@@ -40,14 +41,14 @@ public final class PlayerCasts {
     }
 
     /** 구절을 모두 읊은 뒤에 마법이 실행된다. 한 번에 하나만 영창할 수 있다. */
-    public static void chant(ServerPlayer player, ItemStack book, List<Rune> runes, MagicConfig config) {
+    public static void chant(ServerPlayer player, ItemStack book, List<Rune> runes, Map<Rune, String> phrases, MagicConfig config) {
         if (player.isSpectator() || player.isDeadOrDying()) return;
         for (int id = 0; id < CASTS.spell.length; id++) {
             if (CASTS.caster[id] == player && CASTS.chant[id] != null) return;
         }
         Spell spell = Rune.compile(runes);
         int id = CASTS.start(player, spell, PlayerVitals.id(player), config.cost(spell.method()));
-        CASTS.startChant(id, runes.toArray(Rune[]::new), book);
+        CASTS.startChant(id, runes, phrases, book);
         if (Growth.of(player).isSilent(runes)) {
             CASTS.phrase[id] = runes.size();
             CASTS.waitTicks[id] = SILENT_TICKS;

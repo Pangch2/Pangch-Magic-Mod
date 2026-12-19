@@ -51,5 +51,9 @@
   "gui.pangch-magic-mod.locked_rune": "%s (마력정밀도 %s에 깨달음)",
   "message.pangch-magic-mod.learned_rune": "%s 룬을 깨달았습니다",
   "message.pangch-magic-mod.fizzled": "이해하지 못한 마법이 흩어졌습니다",
-  "message.pangch-magic-mod.unknown_rune_save": "배우지 않은 룬이 있어 %s번 마법을 적지 못했습니다"
+  "message.pangch-magic-mod.unknown_rune_save": "배우지 않은 룬이 있어 %s번 마법을 적지 못했습니다",
+  "gui.pangch-magic-mod.write_chant": "영창 쓰기",
+  "gui.pangch-magic-mod.chant": "영창 쓰기",
+  "gui.pangch-magic-mod.unfamiliar_rune": "%s번 시전해야 쓸 수 있음",
+  "message.pangch-magic-mod.familiar_rune": "%s 룬이 익숙해져 구절을 직접 쓸 수 있습니다"
 }

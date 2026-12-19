@@ -15,6 +15,7 @@ import pangch.pangchMagicMod.spell.PlayerCasts;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public final class SpellBookItem extends Item {
@@ -41,6 +42,12 @@ public final class SpellBookItem extends Item {
         return slot < spells.size() ? spells.get(slot) : List.of();
     }
 
+    /** 슬롯의 마법에서 제작자가 직접 쓴 구절 */
+    public static Map<Rune, String> phrases(ItemStack book, int slot) {
+        List<Map<Rune, String>> phrases = book.getOrDefault(MagicContent.PHRASES, List.of());
+        return slot < phrases.size() ? phrases.get(slot) : Map.of();
+    }
+
     /** 든 마법서의 슬롯에 적힌 마법을 영창한다. */
     static void cast(ServerPlayer player, int slot, MagicConfig config) {
         ItemStack book = held(player);
@@ -54,7 +61,7 @@ public final class SpellBookItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.empty_slot", slot + 1));
             return;
         }
-        PlayerCasts.chant(player, book, runes, config);
+        PlayerCasts.chant(player, book, runes, phrases(book, slot), config);
     }
 
     @Override

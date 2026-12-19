@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
 import pangch.pangchMagicMod.craft.MagicContent;
@@ -12,6 +13,7 @@ import pangch.pangchMagicMod.spell.Growth;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.List;
+import java.util.Map;
 
 /** 실제 클라이언트로 제작대를 열어 룬을 놓고 저장한다. 화면은 스크린샷으로 남긴다. */
 public class RuneScreenClientTest implements FabricClientGameTest {
@@ -55,6 +57,38 @@ public class RuneScreenClientTest implements FabricClientGameTest {
             open(context);
             context.waitTicks(2);
             context.takeScreenshot("rune-screen-reopened");
+            context.clickScreenButton("gui.pangch-magic-mod.write_chant");
+            context.waitTicks(2);
+            context.takeScreenshot("chant-screen-unfamiliar");
+            context.clickScreenButton("gui.done");
+            context.waitForScreen(RuneScreen.class);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            context.waitForScreen(null);
+
+            // 크리에이티브에서는 익숙하지 않은 룬의 구절도 쓸 수 있다.
+            world.getServer().runCommand("gamemode creative @a");
+            context.waitTicks(5);
+            open(context);
+            context.clickScreenButton("gui.pangch-magic-mod.write_chant");
+            context.waitTick();
+            click(context, 1);
+            context.getInput().typeChars("별빛이여, 길을 열어라");
+            context.waitTicks(2);
+            context.takeScreenshot("chant-screen");
+            context.clickScreenButton("gui.done");
+            context.waitForScreen(RuneScreen.class);
+            context.clickScreenButton("gui.pangch-magic-mod.save");
+            world.getConnection().waitForServerboundPackets();
+            List<Map<Rune, String>> phrases = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().getMainHandItem().get(MagicContent.PHRASES));
+            if (!List.of(Map.of(Rune.SHOOT, "별빛이여, 길을 열어라")).equals(phrases)) throw new AssertionError("phrases " + phrases);
+            context.waitTicks(5);
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            context.getInput().pressKey(PangchMagicModClient.CAST);
+            context.waitTicks(30);
+            context.takeScreenshot("written-chant");
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            world.getServer().runCommand("gamemode survival @a");
+            context.waitTicks(2);
             save = world.getWorldSave();
         }
         try (TestSingleplayerContext world = save.open()) {

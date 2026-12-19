@@ -48,7 +48,7 @@ final class CastEffects {
     /** 주변 사람은 머리 위의 글자로, 시전자는 화면 아래의 글자로 구절을 본다. */
     static void speak(Casts c, int id) {
         showCircle(c, id);
-        Component phrase = Growth.of(c.caster[id]).phrase(c.chant[id][c.phrase[id]]);
+        Component phrase = c.lines[id][c.phrase[id]];
         c.caster[id].sendOverlayMessage(phrase);
         boolean first = c.bubble[id] == null;
         if (first) {

@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import pangch.pangchMagicMod.MagicConfig;
@@ -24,6 +25,7 @@ import pangch.pangchMagicMod.spell.PlayerCasts;
 import pangch.pangchMagicMod.spell.Rune;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static pangch.pangchMagicMod.TestPlayers.join;
@@ -45,27 +47,27 @@ public class SpellTableGameTest {
 
         ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
         player.setItemInHand(InteractionHand.OFF_HAND, book);
-        SpellTableMenu.save(player, 0, BOLT);
+        SpellTableMenu.save(player, 0, BOLT, Map.of());
         helper.assertFalse(book.has(MagicContent.RUNES), "runes saved without opening the table");
 
         helper.useBlock(TABLE, player);
-        SpellTableMenu.save(player, 0, BOLT);
+        SpellTableMenu.save(player, 0, BOLT, Map.of());
         helper.assertValueEqual(SpellBookItem.runes(book, 0), BOLT, "runes saved at the table");
-        SpellTableMenu.save(player, 1, BOLT);
-        SpellTableMenu.save(player, -1, BOLT);
+        SpellTableMenu.save(player, 1, BOLT, Map.of());
+        SpellTableMenu.save(player, -1, BOLT, Map.of());
         helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT), "spells after writing to locked slots");
         player.setAttached(Growth.SLOTS, 3);
-        SpellTableMenu.save(player, 2, BOLT);
+        SpellTableMenu.save(player, 2, BOLT, Map.of());
         helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT, List.<Rune>of(), BOLT), "spells after skipping a slot");
-        SpellTableMenu.save(player, 2, List.of(Rune.SELF, Rune.REPEAT));
+        SpellTableMenu.save(player, 2, List.of(Rune.SELF, Rune.REPEAT), Map.of());
         helper.assertValueEqual(SpellBookItem.runes(book, 2), BOLT, "runes after writing an unknown rune");
-        SpellTableMenu.save(player, 2, List.of());
+        SpellTableMenu.save(player, 2, List.of(), Map.of());
         helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT), "empty slots at the end should be dropped");
-        SpellTableMenu.save(player, 0, List.of());
+        SpellTableMenu.save(player, 0, List.of(), Map.of());
         helper.assertFalse(book.has(MagicContent.RUNES), "saving no runes should clear the book");
 
         player.snapTo(helper.absoluteVec(new Vec3(1.5, 1, 1.5)).add(0, 20, 0), 0, 0);
-        SpellTableMenu.save(player, 0, BOLT);
+        SpellTableMenu.save(player, 0, BOLT, Map.of());
         helper.assertFalse(book.has(MagicContent.RUNES), "runes saved from far away");
 
         players(helper).remove(player);
@@ -77,16 +79,18 @@ public class SpellTableGameTest {
         ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
         List<List<Rune>> spells = List.of(BOLT, List.of(), List.of(Rune.SELF));
         book.set(MagicContent.RUNES, spells);
+        book.set(MagicContent.PHRASES, List.of(Map.of(), Map.of(Rune.SELF, "나")));
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Tag saved = ItemStack.CODEC.encodeStart(ops, book).getOrThrow();
         helper.assertTrue(saved.toString().contains("shoot"), "runes should be saved by name");
         helper.assertValueEqual(SpellBookItem.spells(ItemStack.CODEC.parse(ops, saved).getOrThrow()), spells, "spells after loading");
+        helper.assertValueEqual(SpellBookItem.phrases(ItemStack.CODEC.parse(ops, saved).getOrThrow(), 1), Map.of(Rune.SELF, "나"), "phrases after loading");
         Tag oldBook = Rune.LIST_CODEC.encodeStart(ops, BOLT).getOrThrow();
         helper.assertValueEqual(MagicContent.RUNES.codec().parse(ops, oldBook).getOrThrow(), List.of(BOLT), "book from before slots");
 
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        SaveRunesPayload.CODEC.encode(buf, new SaveRunesPayload(0, BOLT));
-        helper.assertValueEqual(SaveRunesPayload.CODEC.decode(buf).runes(), BOLT, "runes after sending");
+        SaveRunesPayload.CODEC.encode(buf, new SaveRunesPayload(0, BOLT, Map.of(Rune.SHOOT, "가라")));
+        helper.assertValueEqual(SaveRunesPayload.CODEC.decode(buf), new SaveRunesPayload(0, BOLT, Map.of(Rune.SHOOT, "가라")), "payload after sending");
 
         buf.writeVarInt(0);
         buf.writeVarInt(Rune.MAX_RUNES + 1);
@@ -98,6 +102,30 @@ public class SpellTableGameTest {
             return;
         }
         helper.fail("oversized rune list was accepted");
+    }
+
+    @GameTest
+    public void onlyFamiliarRunesCanBeRephrased(GameTestHelper helper) {
+        ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "poet"));
+        player.snapTo(helper.absoluteVec(new Vec3(1.5, 1, 1.5)), 0, 0);
+        helper.setBlock(TABLE, MagicContent.SPELL_TABLE);
+        ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
+        player.setItemInHand(InteractionHand.MAIN_HAND, book);
+        helper.useBlock(TABLE, player);
+
+        SpellTableMenu.save(player, 0, BOLT, Map.of(Rune.SHOOT, "가라"));
+        helper.assertFalse(book.has(MagicContent.PHRASES), "phrase of an unfamiliar rune was written");
+        book.set(MagicContent.PHRASES, List.of(Map.of(Rune.SHOOT, "가라")));
+        SpellTableMenu.save(player, 0, BOLT, Map.of(Rune.SHOOT, "가라", Rune.PUSH, "물러서라"));
+        helper.assertValueEqual(SpellBookItem.phrases(book, 0), Map.of(Rune.SHOOT, "가라"), "phrases written by someone else should stay");
+
+        player.setGameMode(GameType.CREATIVE);
+        SpellTableMenu.save(player, 0, BOLT, Map.of(Rune.SHOOT, " §c가\n라 ", Rune.DAMAGE, "  ", Rune.SELF, "나"));
+        helper.assertValueEqual(SpellBookItem.phrases(book, 0), Map.of(Rune.SHOOT, "c가라"), "phrases should be cleaned");
+        SpellTableMenu.save(player, 0, BOLT, Map.of());
+        helper.assertFalse(book.has(MagicContent.PHRASES), "clearing the phrases");
+        players(helper).remove(player);
+        helper.succeed();
     }
 
     @GameTest

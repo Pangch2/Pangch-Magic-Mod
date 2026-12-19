@@ -28,6 +28,8 @@ public final class Growth {
     // 임시 값: 완전히 익숙해지는 시전 횟수
     static final int RUNE_MASTERY = 200;
     static final int SPELL_MASTERY = 100;
+    /** 임시 값. 구절이 짧아지고, 제작자로서 구절을 직접 쓸 수 있게 되는 횟수 */
+    public static final int FAMILIAR_USES = 100;
     /** 임시 값. 정밀도 = √(연습량 / 10)이라 오를수록 다음 단계가 멀어진다. */
     private static final double PRACTICE_SCALE = 10;
 
@@ -48,6 +50,10 @@ public final class Growth {
     private static final AttachmentType<List<Rune>> LEARNED = AttachmentRegistry.create(PangchMagicMod.id("learned_runes"),
             builder -> builder.persistent(Rune.LIST_CODEC).copyOnDeath().syncWith(Rune.LIST_STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
 
+    /** 구절을 직접 쓸 수 있는 룬. 본인의 클라이언트에 알려 입력 칸을 연다. */
+    private static final AttachmentType<List<Rune>> FAMILIAR = AttachmentRegistry.create(PangchMagicMod.id("familiar_runes"),
+            builder -> builder.copyOnDeath().syncWith(Rune.LIST_STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
     double practice;
     /** 룬마다 시전한 횟수 */
     final Map<Rune, Integer> runes = new EnumMap<>(Rune.class);
@@ -62,7 +68,10 @@ public final class Growth {
     }
 
     static void init() {
-        ServerPlayerEvents.JOIN.register(player -> player.setAttached(SLOTS, of(player).earnedSlots()));
+        ServerPlayerEvents.JOIN.register(player -> {
+            player.setAttached(SLOTS, of(player).earnedSlots());
+            player.setAttached(FAMILIAR, of(player).familiarRunes());
+        });
     }
 
     static Growth of(ServerPlayer player) {
@@ -82,6 +91,11 @@ public final class Growth {
     public static boolean knows(Player player, List<Rune> spell) {
         for (Rune rune : spell) if (!knows(player, rune)) return false;
         return true;
+    }
+
+    /** 이 룬의 구절을 직접 쓸 수 있는지 */
+    public static boolean canRephrase(Player player, Rune rune) {
+        return player.isCreative() || player.getAttachedOrElse(FAMILIAR, List.of()).contains(rune);
     }
 
     /** 정밀도가 모자라도 마법에 든 룬을 모두 깨닫는다. */
@@ -104,7 +118,11 @@ public final class Growth {
         Growth growth = of(player);
         // 같은 룬을 많이 넣어 빨리 익히지 못하게 종류만 센다.
         EnumSet<Rune> kinds = EnumSet.copyOf(spell);
-        for (Rune rune : kinds) growth.runes.merge(rune, 1, Integer::sum);
+        for (Rune rune : kinds) {
+            if (growth.runes.merge(rune, 1, Integer::sum) != FAMILIAR_USES) continue;
+            player.setAttached(FAMILIAR, growth.familiarRunes());
+            player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.familiar_rune", rune.displayName()));
+        }
         int before = growth.spells.getOrDefault(key(spell), 0);
         growth.spells.put(key(spell), before + 1);
         growth.practice += kinds.size() * danger * Math.max(0.1, 1 - (double) before / SPELL_MASTERY);
@@ -130,8 +148,10 @@ public final class Growth {
         return (int) Math.round(CastSystem.TICKS_PER_PHRASE * (1 - 0.6 * runeMastery(rune)) * (1 - 0.5 * precise));
     }
 
-    Component phrase(Rune rune) {
-        return rune.phrase(runeMastery(rune) >= 0.5);
+    /** 제작자가 쓴 구절이 먼저다. 책에 적힌 말이므로 시전자의 숙련도와 상관없이 그대로 읊는다. */
+    Component phrase(Rune rune, Map<Rune, String> custom) {
+        String line = custom.get(rune);
+        return line != null ? Component.literal(line).withColor(rune.color()) : rune.phrase(uses(rune) >= FAMILIAR_USES);
     }
 
     public static Component describe(ServerPlayer player) {
@@ -140,7 +160,15 @@ public final class Growth {
     }
 
     private double runeMastery(Rune rune) {
-        return Math.min(1, (double) runes.getOrDefault(rune, 0) / RUNE_MASTERY);
+        return Math.min(1, (double) uses(rune) / RUNE_MASTERY);
+    }
+
+    private int uses(Rune rune) {
+        return runes.getOrDefault(rune, 0);
+    }
+
+    private List<Rune> familiarRunes() {
+        return runes.keySet().stream().filter(rune -> uses(rune) >= FAMILIAR_USES).toList();
     }
 
     /** 마력정밀도 */
