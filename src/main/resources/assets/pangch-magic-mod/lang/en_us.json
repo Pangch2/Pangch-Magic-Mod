@@ -50,6 +50,6 @@
   "chant.pangch-magic-mod.limit.brief": "Thrice",
   "gui.pangch-magic-mod.locked_rune": "%s (learned at mana precision %s)",
   "message.pangch-magic-mod.learned_rune": "You have grasped the %s rune",
-  "message.pangch-magic-mod.unknown_rune": "This spell has a rune you have not learned",
+  "message.pangch-magic-mod.fizzled": "The spell you do not understand fell apart",
   "message.pangch-magic-mod.unknown_rune_save": "Spell %s was not written: it has a rune you have not learned"
 }

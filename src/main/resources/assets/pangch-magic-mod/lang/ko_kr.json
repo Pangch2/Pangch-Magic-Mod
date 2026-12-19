@@ -50,6 +50,6 @@
   "chant.pangch-magic-mod.limit.brief": "세 번만",
   "gui.pangch-magic-mod.locked_rune": "%s (마력정밀도 %s에 깨달음)",
   "message.pangch-magic-mod.learned_rune": "%s 룬을 깨달았습니다",
-  "message.pangch-magic-mod.unknown_rune": "배우지 않은 룬이 든 마법입니다",
+  "message.pangch-magic-mod.fizzled": "이해하지 못한 마법이 흩어졌습니다",
   "message.pangch-magic-mod.unknown_rune_save": "배우지 않은 룬이 있어 %s번 마법을 적지 못했습니다"
 }

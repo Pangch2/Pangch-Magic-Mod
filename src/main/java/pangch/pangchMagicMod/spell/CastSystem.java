@@ -13,6 +13,10 @@ public final class CastSystem {
     static final int OPS_PER_TICK = 4;
     /** 임시 값. 익숙하지 않은 룬의 구절 길이 */
     static final int TICKS_PER_PHRASE = 20;
+    /** 배우지 않은 룬이 든 마법이 시전될 확률 */
+    static final double UNKNOWN_CHANCE = 0.001;
+    /** 배우지 않은 마법이 실패하면 잃는 마나의 배율 */
+    private static final double FIZZLE_COST = 1.1;
 
     static void tick(Casts c, Vitals vitals, double repeatGrowth) {
         for (int id = 0; id < c.spell.length; id++) {
@@ -44,8 +48,20 @@ public final class CastSystem {
                 c.phrase[id]++;
                 return true;
             }
+            List<Rune> runes = List.of(c.chant[id]);
+            if (!Growth.knows(caster, runes)) {
+                if (caster.getRandom().nextDouble() >= UNKNOWN_CHANCE) {
+                    // 반복이 있으면 실제 소모량을 알 수 없으므로 모든 연산을 한 번씩 실행한 값으로 친다.
+                    double cost = 0;
+                    for (int i = 0; i < spell.ops().length; i++) cost += nextCost(c, id, spell.ops()[i], spell.args()[i], repeatGrowth);
+                    pay(c, id, vitals, cost * FIZZLE_COST);
+                    CastEffects.tellFizzled(caster);
+                    return false;
+                }
+                Growth.learn(caster, runes);
+            }
             CastEffects.showCircle(c, id);
-            Growth.practice(caster, List.of(c.chant[id]), CastEffects.danger(caster, vitals, c.vitals[id]));
+            Growth.practice(caster, runes, CastEffects.danger(caster, vitals, c.vitals[id]));
             c.endChant(id);
         }
 
@@ -54,13 +70,7 @@ public final class CastSystem {
             double arg = spell.args()[c.next[id]];
             c.next[id]++;
 
-            int repeat = id * Op.COUNT + op;
-            double cost = (Op.BASE_COST[op] + Op.ARG_COST[op] * arg) * c.costScale[id] * c.repeatScale[repeat];
-            c.repeatScale[repeat] *= repeatGrowth;
-            if (!caster.isCreative()) {
-                if (!VitalsSystem.spendMana(vitals, c.vitals[id], cost)) return false;
-                VitalsSystem.growMana(vitals, c.vitals[id], cost * CastEffects.danger(caster, vitals, c.vitals[id]));
-            }
+            if (!pay(c, id, vitals, nextCost(c, id, op, arg, repeatGrowth))) return false;
 
             switch (op) {
                 case Op.SELF -> c.target[id] = caster;
@@ -93,6 +103,23 @@ public final class CastSystem {
             if (c.waitTicks[id] > 0 || c.flightTicks[id] > 0) return true;
         }
         return c.next[id] < spell.ops().length;
+    }
+
+    /** 이 연산을 실행하는 비용. 부를 때마다 같은 연산의 다음 비용이 커진다. */
+    private static double nextCost(Casts c, int id, byte op, double arg, double repeatGrowth) {
+        int repeat = id * Op.COUNT + op;
+        double cost = (Op.BASE_COST[op] + Op.ARG_COST[op] * arg) * c.costScale[id] * c.repeatScale[repeat];
+        c.repeatScale[repeat] *= repeatGrowth;
+        return cost;
+    }
+
+    /** 마나를 치르고 그만큼 성장한다. 마나가 바닥났으면 false */
+    private static boolean pay(Casts c, int id, Vitals vitals, double cost) {
+        ServerPlayer caster = c.caster[id];
+        if (caster.isCreative()) return true;
+        if (!VitalsSystem.spendMana(vitals, c.vitals[id], cost)) return false;
+        VitalsSystem.growMana(vitals, c.vitals[id], cost * CastEffects.danger(caster, vitals, c.vitals[id]));
+        return true;
     }
 
     /** 마법 전체의 실행 횟수 제한. 0이면 제한이 없다. */

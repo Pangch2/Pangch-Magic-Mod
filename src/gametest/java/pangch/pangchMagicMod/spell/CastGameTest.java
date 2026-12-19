@@ -360,6 +360,55 @@ public class CastGameTest {
     }
 
     @GameTest
+    public void unknownRunesFizzleUntilUnderstood(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1000);
+        int chantTicks = 3 * CastSystem.TICKS_PER_PHRASE;
+        bench.chant(Rune.SELF, Rune.DAMAGE, Rune.LIMIT);
+        bench.tick(chantTicks);
+        helper.assertValueEqual(bench.vitals.mana[0], 1000.0, "mana during the chant");
+        seed(bench.caster, false);
+        bench.tick(1);
+        assertClose(helper, 1000 - 1.1 * (0.1 + 0.2 + 2.1 + 0.1), bench.vitals.mana[0], "mana after a failure");
+        helper.assertValueEqual(bench.caster.getHealth(), 20f, "failed spell should do nothing");
+        helper.assertTrue(bench.casts.spell[0] == null && !bench.caster.hasAttached(PlayerCasts.CIRCLE), "failed spell should vanish");
+        helper.assertTrue(Growth.of(bench.caster).runes.isEmpty(), "a failure should not count as practice");
+
+        bench.chant(Rune.SELF, Rune.DAMAGE, Rune.LIMIT);
+        bench.tick(chantTicks);
+        seed(bench.caster, true);
+        bench.tick(1);
+        helper.assertValueEqual(bench.caster.getHealth(), 16f, "health after a success");
+        helper.assertTrue(Growth.knows(bench.caster, Rune.LIMIT), "success should teach the rune");
+        helper.assertFalse(Growth.knows(bench.caster, Rune.REPEAT), "other runes should stay unknown");
+
+        bench.chant(Rune.REPEAT);
+        bench.vitals.mana[0] = 0.1;
+        bench.tick(CastSystem.TICKS_PER_PHRASE);
+        seed(bench.caster, false);
+        bench.tick(1);
+        helper.assertValueEqual(bench.vitals.mana[0], 0.0, "a failure can drain all mana");
+
+        GameProfile profile = bench.caster.getGameProfile();
+        ServerPlayer revived = players(helper).respawn(bench.caster, false, Entity.RemovalReason.KILLED);
+        helper.assertTrue(Growth.knows(revived, Rune.LIMIT), "learned rune should survive death");
+        players(helper).remove(revived);
+        ServerPlayer rejoined = join(helper, profile);
+        helper.assertTrue(Growth.knows(rejoined, Rune.LIMIT), "learned rune should survive rejoining");
+        finish(helper, rejoined);
+    }
+
+    /** 다음 깨달음 판정의 결과를 정한다. */
+    private static void seed(ServerPlayer player, boolean success) {
+        for (long i = 1; ; i++) {
+            long seed = i * 0x9E3779B97F4A7C15L;
+            player.getRandom().setSeed(seed);
+            if (player.getRandom().nextDouble() < CastSystem.UNKNOWN_CHANCE != success) continue;
+            player.getRandom().setSeed(seed);
+            return;
+        }
+    }
+
+    @GameTest
     public void spentManaGrowsMaximumFasterInDanger(GameTestHelper helper) {
         Bench bench = new Bench(helper, 1000);
         Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(1.5, 1, 5.5));

@@ -100,6 +100,10 @@ final class CastEffects {
         return fighting ? 3 : 1;
     }
 
+    static void tellFizzled(ServerPlayer caster) {
+        caster.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.fizzled"));
+    }
+
     static void look(Casts c, int id, double range) {
         HitResult hit = ProjectileUtil.getHitResultOnViewVector(c.caster[id], TARGETABLE, range);
         c.target[id] = hit instanceof EntityHitResult entityHit ? (LivingEntity) entityHit.getEntity() : null;

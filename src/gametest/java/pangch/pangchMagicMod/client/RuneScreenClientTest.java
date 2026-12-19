@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.core.BlockPos;
 import pangch.pangchMagicMod.craft.MagicContent;
@@ -19,6 +20,7 @@ public class RuneScreenClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         context.runOnClient(client -> client.getLanguageManager().setSelected("ko_kr"));
         context.runOnClient(client -> client.reloadResourcePacks());
+        TestWorldSave save;
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             BlockPos table = context.computeOnClient(client -> client.player.blockPosition().offset(0, 0, 2));
             world.getServer().runCommand("setblock %d %d %d pangch-magic-mod:spell_table".formatted(table.getX(), table.getY(), table.getZ()));
@@ -30,6 +32,7 @@ public class RuneScreenClientTest implements FabricClientGameTest {
             context.takeScreenshot("spell-table-block");
 
             world.getServer().runOnServer(server -> world.getConnection().getServerPlayer().setAttached(Growth.SLOTS, 2));
+            world.getServer().runOnServer(server -> Growth.learn(world.getConnection().getServerPlayer(), List.of(Rune.LIMIT)));
             world.getConnection().waitForClientboundPackets();
             open(context);
             for (Rune rune : List.of(Rune.SELF, Rune.PULL, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT)) click(context, rune.ordinal());
@@ -39,10 +42,12 @@ public class RuneScreenClientTest implements FabricClientGameTest {
             click(context, Rune.values().length + Rune.MAX_RUNES + 2);
             click(context, Rune.GAZE.ordinal());
             click(context, Rune.PULL.ordinal());
+            click(context, Rune.REPEAT.ordinal());
+            click(context, Rune.LIMIT.ordinal());
             context.clickScreenButton("gui.pangch-magic-mod.save");
             world.getConnection().waitForServerboundPackets();
             List<List<Rune>> saved = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().getMainHandItem().get(MagicContent.RUNES));
-            if (!saved.equals(List.of(List.of(Rune.SELF, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT), List.of(Rune.GAZE, Rune.PULL)))) {
+            if (!saved.equals(List.of(List.of(Rune.SELF, Rune.SHOOT, Rune.DAMAGE, Rune.PUSH, Rune.WAIT), List.of(Rune.GAZE, Rune.PULL, Rune.LIMIT)))) {
                 throw new AssertionError("saved " + saved);
             }
 
@@ -50,6 +55,11 @@ public class RuneScreenClientTest implements FabricClientGameTest {
             open(context);
             context.waitTicks(2);
             context.takeScreenshot("rune-screen-reopened");
+            save = world.getWorldSave();
+        }
+        try (TestSingleplayerContext world = save.open()) {
+            world.getConnection().waitForClientboundPackets();
+            if (!context.computeOnClient(client -> Growth.knows(client.player, Rune.LIMIT))) throw new AssertionError("learned rune must be known after rejoining");
         }
     }
 

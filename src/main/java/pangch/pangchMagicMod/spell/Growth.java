@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import pangch.pangchMagicMod.PangchMagicMod;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -42,6 +43,11 @@ public final class Growth {
     public static final AttachmentType<Integer> SLOTS = AttachmentRegistry.create(PangchMagicMod.id("slots"),
             builder -> builder.copyOnDeath().syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.targetOnly()));
 
+    /** 남의 마법서로 먼저 깨달은 룬 */
+    // shortcut: 룬 목록 코덱을 함께 써서 27개까지만 담긴다, 이렇게 깨달을 룬이 그보다 많아지면 전용 코덱을 만든다
+    private static final AttachmentType<List<Rune>> LEARNED = AttachmentRegistry.create(PangchMagicMod.id("learned_runes"),
+            builder -> builder.persistent(Rune.LIST_CODEC).copyOnDeath().syncWith(Rune.LIST_STREAM_CODEC, AttachmentSyncPredicate.targetOnly()));
+
     double practice;
     /** 룬마다 시전한 횟수 */
     final Map<Rune, Integer> runes = new EnumMap<>(Rune.class);
@@ -70,12 +76,27 @@ public final class Growth {
 
     /** 배운 룬인지. 정밀도가 1 오를 때마다 슬롯이 늘므로, 클라이언트도 아는 슬롯 수로 판단한다. */
     public static boolean knows(Player player, Rune rune) {
-        return player.isCreative() || slots(player) > rune.precision();
+        return player.isCreative() || slots(player) > rune.precision() || player.getAttachedOrElse(LEARNED, List.of()).contains(rune);
     }
 
     public static boolean knows(Player player, List<Rune> spell) {
         for (Rune rune : spell) if (!knows(player, rune)) return false;
         return true;
+    }
+
+    /** 정밀도가 모자라도 마법에 든 룬을 모두 깨닫는다. */
+    public static void learn(ServerPlayer player, List<Rune> spell) {
+        for (Rune rune : spell) {
+            if (knows(player, rune)) continue;
+            List<Rune> learned = new ArrayList<>(player.getAttachedOrElse(LEARNED, List.of()));
+            learned.add(rune);
+            player.setAttached(LEARNED, List.copyOf(learned));
+            tellLearned(player, rune);
+        }
+    }
+
+    private static void tellLearned(ServerPlayer player, Rune rune) {
+        player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.learned_rune", rune.displayName()));
     }
 
     /** 영창을 마칠 때마다 는다. 같은 마법만 반복하면 정밀도는 점점 적게 오른다. */
@@ -89,14 +110,9 @@ public final class Growth {
         growth.practice += kinds.size() * danger * Math.max(0.1, 1 - (double) before / SPELL_MASTERY);
 
         int slots = growth.earnedSlots();
-        int oldSlots = slots(player);
-        if (slots > oldSlots) {
+        if (slots > slots(player)) {
+            for (Rune rune : Rune.values()) if (rune.precision() < slots && !knows(player, rune)) tellLearned(player, rune);
             player.setAttached(SLOTS, slots);
-            for (Rune rune : Rune.values()) {
-                if (rune.precision() >= oldSlots && rune.precision() < slots) {
-                    player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.learned_rune", rune.displayName()));
-                }
-            }
             player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.more_slots", slots));
         }
     }

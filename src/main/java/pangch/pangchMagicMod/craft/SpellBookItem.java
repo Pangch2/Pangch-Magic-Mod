@@ -54,10 +54,6 @@ public final class SpellBookItem extends Item {
             player.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.empty_slot", slot + 1));
             return;
         }
-        if (!Growth.knows(player, runes)) {
-            player.sendOverlayMessage(Component.translatable("message.pangch-magic-mod.unknown_rune"));
-            return;
-        }
         PlayerCasts.chant(player, book, runes, config);
     }
 

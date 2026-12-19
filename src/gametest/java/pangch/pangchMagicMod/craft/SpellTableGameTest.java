@@ -104,13 +104,11 @@ public class SpellTableGameTest {
     public void castsOnlyFromOwnSlots(GameTestHelper helper) {
         ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "borrower"));
         ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
-        book.set(MagicContent.RUNES, List.of(List.of(Rune.WAIT), List.of(Rune.REPEAT), List.of(), List.of(Rune.WAIT)));
-        player.setAttached(Growth.SLOTS, 3);
+        book.set(MagicContent.RUNES, List.of(List.of(Rune.WAIT), List.of(Rune.WAIT)));
         player.setItemInHand(InteractionHand.MAIN_HAND, book);
-        SpellBookItem.cast(player, 3, new MagicConfig());
         SpellBookItem.cast(player, 1, new MagicConfig());
         helper.runAfterDelay(2, () -> {
-            helper.assertFalse(player.hasAttached(PlayerCasts.CIRCLE), "locked slots and unknown runes should not be cast");
+            helper.assertFalse(player.hasAttached(PlayerCasts.CIRCLE), "locked slot should not be cast");
             SpellBookItem.cast(player, 0, new MagicConfig());
             helper.runAfterDelay(2, () -> {
                 helper.assertTrue(player.hasAttached(PlayerCasts.CIRCLE), "own slot should be cast");
