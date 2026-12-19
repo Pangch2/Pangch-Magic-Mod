@@ -55,5 +55,9 @@
   "gui.pangch-magic-mod.write_chant": "Chant",
   "gui.pangch-magic-mod.chant": "Write the Chant",
   "gui.pangch-magic-mod.unfamiliar_rune": "Needs %s casts",
-  "message.pangch-magic-mod.familiar_rune": "The %s rune is familiar enough to write your own phrase for it"
+  "message.pangch-magic-mod.familiar_rune": "The %s rune is familiar enough to write your own phrase for it",
+  "key.pangch-magic-mod.meditate": "Meditate",
+  "message.pangch-magic-mod.meditation_start": "You steady your breath and begin to meditate",
+  "message.pangch-magic-mod.meditation_end": "You wake from your meditation",
+  "message.pangch-magic-mod.meditation_fail": "You can only begin to meditate while crouching on the ground"
 }

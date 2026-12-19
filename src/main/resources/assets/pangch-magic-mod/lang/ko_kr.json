@@ -55,5 +55,9 @@
   "gui.pangch-magic-mod.write_chant": "영창 쓰기",
   "gui.pangch-magic-mod.chant": "영창 쓰기",
   "gui.pangch-magic-mod.unfamiliar_rune": "%s번 시전해야 쓸 수 있음",
-  "message.pangch-magic-mod.familiar_rune": "%s 룬이 익숙해져 구절을 직접 쓸 수 있습니다"
+  "message.pangch-magic-mod.familiar_rune": "%s 룬이 익숙해져 구절을 직접 쓸 수 있습니다",
+  "key.pangch-magic-mod.meditate": "명상",
+  "message.pangch-magic-mod.meditation_start": "숨을 고르며 명상에 들어갑니다",
+  "message.pangch-magic-mod.meditation_end": "명상에서 깨어났습니다",
+  "message.pangch-magic-mod.meditation_fail": "땅에서 웅크린 채로만 명상을 시작할 수 있습니다"
 }

@@ -16,6 +16,7 @@ import pangch.pangchMagicMod.PangchMagicMod;
 import pangch.pangchMagicMod.craft.CastPayload;
 import pangch.pangchMagicMod.craft.MagicContent;
 import pangch.pangchMagicMod.craft.SpellBookItem;
+import pangch.pangchMagicMod.meditation.MeditatePayload;
 
 public class PangchMagicModClient implements ClientModInitializer {
 
@@ -23,6 +24,7 @@ public class PangchMagicModClient implements ClientModInitializer {
     static final KeyMapping CAST = new KeyMapping("key.pangch-magic-mod.cast", InputConstants.KEY_R, KEYS);
     static final KeyMapping CANCEL = new KeyMapping("key.pangch-magic-mod.cancel", InputConstants.KEY_X, KEYS);
     static final KeyMapping SELECT = new KeyMapping("key.pangch-magic-mod.select", InputConstants.KEY_V, KEYS);
+    static final KeyMapping MEDITATE = new KeyMapping("key.pangch-magic-mod.meditate", InputConstants.KEY_Z, KEYS);
 
     @Override
     public void onInitializeClient() {
@@ -31,9 +33,11 @@ public class PangchMagicModClient implements ClientModInitializer {
         KeyMappingHelper.registerKeyMapping(CAST, KeyMappingContext.IN_GAME);
         KeyMappingHelper.registerKeyMapping(CANCEL, KeyMappingContext.IN_GAME);
         KeyMappingHelper.registerKeyMapping(SELECT, KeyMappingContext.IN_GAME);
+        KeyMappingHelper.registerKeyMapping(MEDITATE, KeyMappingContext.IN_GAME);
         ClientTickEvents.END_LEVEL_TICK.register(level -> {
             while (CAST.consumeClick()) ClientPlayNetworking.send(new CastPayload(SlotScreen.selected));
             while (CANCEL.consumeClick()) ClientPlayNetworking.send(CastPayload.CANCEL);
+            while (MEDITATE.consumeClick()) ClientPlayNetworking.send(new MeditatePayload());
             while (SELECT.consumeClick()) {
                 Minecraft client = Minecraft.getInstance();
                 if (SpellBookItem.held(client.player).isEmpty()) {

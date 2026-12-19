@@ -4,6 +4,7 @@
   "package": "pangch.pangchMagicMod.mixin.client",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "AvatarRendererMixin",
     "LivingEntityRendererMixin"
   ],
   "injectors": {

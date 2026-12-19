@@ -55,6 +55,11 @@ public final class PlayerCasts {
         }
     }
 
+    public static boolean isCasting(ServerPlayer player) {
+        for (int id = 0; id < CASTS.spell.length; id++) if (CASTS.caster[id] == player) return true;
+        return false;
+    }
+
     /** 영창과 실행 중인 마법을 모두 멈춘다. 이미 쓴 마나는 돌아오지 않는다. */
     public static void cancel(ServerPlayer player) {
         boolean interrupted = false;

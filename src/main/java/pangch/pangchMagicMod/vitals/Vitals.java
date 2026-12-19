@@ -18,6 +18,9 @@ public final class Vitals {
     public double[] lifeRegen = new double[16];
     /** 부활 후 최대치가 줄어 있는 남은 틱 */
     public int[] weakTicks = new int[16];
+    public boolean[] meditating = new boolean[16];
+    /** 최근에 명상한 틱. 명상하면 늘고, 쉬면 같은 속도로 준다. */
+    public int[] focusTicks = new int[16];
 
     /** 빈 자리의 ID를 준다. maxMana를 채워야 자리가 사용 중이 된다. */
     public int allocate() {
@@ -32,6 +35,8 @@ public final class Vitals {
             life = Arrays.copyOf(life, size);
             lifeRegen = Arrays.copyOf(lifeRegen, size);
             weakTicks = Arrays.copyOf(weakTicks, size);
+            meditating = Arrays.copyOf(meditating, size);
+            focusTicks = Arrays.copyOf(focusTicks, size);
         }
         return id;
     }

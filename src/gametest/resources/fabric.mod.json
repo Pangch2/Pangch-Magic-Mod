@@ -8,11 +8,13 @@
     "fabric-gametest": [
       "pangch.pangchMagicMod.vitals.VitalsGameTest",
       "pangch.pangchMagicMod.spell.CastGameTest",
+      "pangch.pangchMagicMod.meditation.MeditationGameTest",
       "pangch.pangchMagicMod.craft.SpellTableGameTest"
     ],
     "fabric-client-gametest": [
       "pangch.pangchMagicMod.client.RuneScreenClientTest",
-      "pangch.pangchMagicMod.client.CastClientTest"
+      "pangch.pangchMagicMod.client.CastClientTest",
+      "pangch.pangchMagicMod.client.MeditationClientTest"
     ]
   },
   "depends": {

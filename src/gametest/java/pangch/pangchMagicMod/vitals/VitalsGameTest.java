@@ -58,6 +58,32 @@ public class VitalsGameTest {
     }
 
     @GameTest
+    public void meditationSpeedsRegenAndTeachesLessOverTime(GameTestHelper helper) {
+        Vitals v = new Vitals();
+        int id = add(v);
+        v.maxMana[id] = 1_000_000;
+        v.mana[id] = v.life[id] = 10;
+        v.manaRegen[id] = 1;
+        v.meditating[id] = true;
+        VitalsSystem.tick(v);
+        helper.assertValueInBetween(10.149, v.mana[id], 10.151, "mana after one tick of meditation");
+        helper.assertValueInBetween(10.049, v.life[id], 10.051, "life after one tick of meditation");
+        for (int i = 1; i < VitalsSystem.MAX_FOCUS_TICKS; i++) VitalsSystem.tick(v);
+        double learned = v.manaRegen[id] - 1;
+        helper.assertValueInBetween(0.97 * VitalsSystem.MANA_REGEN_GROWTH, learned, VitalsSystem.MANA_REGEN_GROWTH, "regen learned without rest");
+
+        v.meditating[id] = false;
+        VitalsSystem.tick(v);
+        v.meditating[id] = true;
+        for (int i = 0; i < VitalsSystem.FOCUS_TICKS; i++) VitalsSystem.tick(v);
+        helper.assertTrue(v.manaRegen[id] - 1 - learned < learned * 0.05, "starting again without rest should not help");
+        v.meditating[id] = false;
+        for (int i = 0; i < VitalsSystem.MAX_FOCUS_TICKS; i++) VitalsSystem.tick(v);
+        helper.assertValueEqual(v.focusTicks[id], 0, "focus after a long rest");
+        helper.succeed();
+    }
+
+    @GameTest
     public void rolledMaximumsAreExponential(GameTestHelper helper) {
         RandomSource random = RandomSource.create(0);
         int below1000 = 0;
@@ -96,6 +122,7 @@ public class VitalsGameTest {
         int id = PlayerVitals.id(player);
         VITALS.mana[id] = 0.5;
         VITALS.weakTicks[id] = 123;
+        VITALS.focusTicks[id] = 456;
         double maxMana = VITALS.maxMana[id];
         double maxLife = VITALS.maxLife[id];
         players(helper).saveAll();
@@ -109,6 +136,7 @@ public class VitalsGameTest {
         int newId = PlayerVitals.id(rejoined);
         helper.assertValueEqual(VITALS.mana[newId], 0.25, "mana after rejoin");
         helper.assertValueEqual(VITALS.weakTicks[newId], 123, "weakness after rejoin");
+        helper.assertValueEqual(VITALS.focusTicks[newId], 456, "focus after rejoin");
         helper.assertValueEqual(VITALS.maxMana[newId], maxMana, "max mana after rejoin");
         helper.assertValueEqual(VITALS.maxLife[newId], maxLife, "max life after rejoin");
         players(helper).remove(rejoined);
