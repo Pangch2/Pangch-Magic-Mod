@@ -38,5 +38,18 @@
   "chant.pangch-magic-mod.damage.brief": "Pierce",
   "chant.pangch-magic-mod.push.brief": "Thrust",
   "chant.pangch-magic-mod.pull.brief": "Come",
-  "chant.pangch-magic-mod.wait.brief": "Hold"
+  "chant.pangch-magic-mod.wait.brief": "Hold",
+  "rune.pangch-magic-mod.hit": "If Hit",
+  "rune.pangch-magic-mod.repeat": "Repeat",
+  "rune.pangch-magic-mod.limit": "Limit",
+  "chant.pangch-magic-mod.hit": "If it lands, go on",
+  "chant.pangch-magic-mod.repeat": "Return and begin anew",
+  "chant.pangch-magic-mod.limit": "No more than three times",
+  "chant.pangch-magic-mod.hit.brief": "If it lands",
+  "chant.pangch-magic-mod.repeat.brief": "Again",
+  "chant.pangch-magic-mod.limit.brief": "Thrice",
+  "gui.pangch-magic-mod.locked_rune": "%s (learned at mana precision %s)",
+  "message.pangch-magic-mod.learned_rune": "You have grasped the %s rune",
+  "message.pangch-magic-mod.unknown_rune": "This spell has a rune you have not learned",
+  "message.pangch-magic-mod.unknown_rune_save": "Spell %s was not written: it has a rune you have not learned"
 }

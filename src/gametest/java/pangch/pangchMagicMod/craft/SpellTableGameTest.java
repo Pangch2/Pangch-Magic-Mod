@@ -57,6 +57,8 @@ public class SpellTableGameTest {
         player.setAttached(Growth.SLOTS, 3);
         SpellTableMenu.save(player, 2, BOLT);
         helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT, List.<Rune>of(), BOLT), "spells after skipping a slot");
+        SpellTableMenu.save(player, 2, List.of(Rune.SELF, Rune.REPEAT));
+        helper.assertValueEqual(SpellBookItem.runes(book, 2), BOLT, "runes after writing an unknown rune");
         SpellTableMenu.save(player, 2, List.of());
         helper.assertValueEqual(SpellBookItem.spells(book), List.of(BOLT), "empty slots at the end should be dropped");
         SpellTableMenu.save(player, 0, List.of());
@@ -102,11 +104,13 @@ public class SpellTableGameTest {
     public void castsOnlyFromOwnSlots(GameTestHelper helper) {
         ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "borrower"));
         ItemStack book = new ItemStack(MagicContent.SPELL_BOOK);
-        book.set(MagicContent.RUNES, List.of(List.of(Rune.WAIT), List.of(Rune.WAIT)));
+        book.set(MagicContent.RUNES, List.of(List.of(Rune.WAIT), List.of(Rune.REPEAT), List.of(), List.of(Rune.WAIT)));
+        player.setAttached(Growth.SLOTS, 3);
         player.setItemInHand(InteractionHand.MAIN_HAND, book);
+        SpellBookItem.cast(player, 3, new MagicConfig());
         SpellBookItem.cast(player, 1, new MagicConfig());
         helper.runAfterDelay(2, () -> {
-            helper.assertFalse(player.hasAttached(PlayerCasts.CIRCLE), "locked slot should not be cast");
+            helper.assertFalse(player.hasAttached(PlayerCasts.CIRCLE), "locked slots and unknown runes should not be cast");
             SpellBookItem.cast(player, 0, new MagicConfig());
             helper.runAfterDelay(2, () -> {
                 helper.assertTrue(player.hasAttached(PlayerCasts.CIRCLE), "own slot should be cast");

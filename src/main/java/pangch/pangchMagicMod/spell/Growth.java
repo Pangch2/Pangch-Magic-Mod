@@ -68,6 +68,16 @@ public final class Growth {
         return player.getAttachedOrElse(SLOTS, 1);
     }
 
+    /** 배운 룬인지. 정밀도가 1 오를 때마다 슬롯이 늘므로, 클라이언트도 아는 슬롯 수로 판단한다. */
+    public static boolean knows(Player player, Rune rune) {
+        return player.isCreative() || slots(player) > rune.precision();
+    }
+
+    public static boolean knows(Player player, List<Rune> spell) {
+        for (Rune rune : spell) if (!knows(player, rune)) return false;
+        return true;
+    }
+
     /** 영창을 마칠 때마다 는다. 같은 마법만 반복하면 정밀도는 점점 적게 오른다. */
     static void practice(ServerPlayer player, List<Rune> spell, double danger) {
         Growth growth = of(player);
@@ -79,8 +89,14 @@ public final class Growth {
         growth.practice += kinds.size() * danger * Math.max(0.1, 1 - (double) before / SPELL_MASTERY);
 
         int slots = growth.earnedSlots();
-        if (slots > slots(player)) {
+        int oldSlots = slots(player);
+        if (slots > oldSlots) {
             player.setAttached(SLOTS, slots);
+            for (Rune rune : Rune.values()) {
+                if (rune.precision() >= oldSlots && rune.precision() < slots) {
+                    player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.learned_rune", rune.displayName()));
+                }
+            }
             player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.more_slots", slots));
         }
     }

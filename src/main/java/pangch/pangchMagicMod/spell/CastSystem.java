@@ -30,7 +30,12 @@ public final class CastSystem {
         }
         if (c.bubble[id] != null) CastEffects.moveBubble(c, id);
         if (c.waitTicks[id] > 0 && --c.waitTicks[id] > 0) return true;
-        if (c.flightTicks[id] > 0 && !CastEffects.fly(c, id)) return c.flightTicks[id] > 0;
+        Spell spell = c.spell[id];
+        if (c.flightTicks[id] > 0 && !CastEffects.fly(c, id)) {
+            if (c.flightTicks[id] > 0) return true;
+            if (c.next[id] == spell.ops().length || spell.ops()[c.next[id]] != Op.HIT) return false;
+            c.target[id] = null;
+        }
 
         if (c.chant[id] != null) {
             if (c.phrase[id] < c.chant[id].length) {
@@ -44,7 +49,6 @@ public final class CastSystem {
             c.endChant(id);
         }
 
-        Spell spell = c.spell[id];
         for (int n = 0; n < OPS_PER_TICK && c.next[id] < spell.ops().length; n++) {
             byte op = spell.ops()[c.next[id]];
             double arg = spell.args()[c.next[id]];
@@ -70,11 +74,31 @@ public final class CastSystem {
                     if (CastEffects.target(c, id) == null) return false;
                 }
                 case Op.AIM -> CastEffects.aim(c, id, arg);
+                case Op.HIT -> {
+                    if (CastEffects.target(c, id) == null) {
+                        while (c.next[id] < spell.ops().length && spell.ops()[c.next[id]] != Op.REPEAT) c.next[id]++;
+                    }
+                }
+                case Op.REPEAT -> {
+                    double limit = limit(spell);
+                    if (limit == 0 || c.run[id] < limit) {
+                        c.run[id]++;
+                        c.next[id] = 0;
+                        c.target[id] = null;
+                    }
+                }
             }
             // 가디언처럼 되받아치는 대상을 때리면 효과를 처리하는 도중에 끊길 수 있다.
             if (c.spell[id] == null) return false;
             if (c.waitTicks[id] > 0 || c.flightTicks[id] > 0) return true;
         }
         return c.next[id] < spell.ops().length;
+    }
+
+    /** 마법 전체의 실행 횟수 제한. 0이면 제한이 없다. */
+    private static double limit(Spell spell) {
+        double limit = 0;
+        for (int i = 0; i < spell.ops().length; i++) if (spell.ops()[i] == Op.LIMIT) limit += spell.args()[i];
+        return limit;
     }
 }

@@ -29,6 +29,8 @@ public final class Casts {
     double[] repeatScale = new double[16 * Op.COUNT];
     /** 다음에 실행할 연산의 위치 */
     int[] next = new int[16];
+    /** 지금이 몇 번째 실행인지. REPEAT마다 는다. */
+    int[] run = new int[16];
     LivingEntity[] target = new LivingEntity[16];
     int[] waitTicks = new int[16];
     /** 투사체가 날 수 있는 남은 틱. 0이면 날아가는 투사체가 없다. */
@@ -52,6 +54,7 @@ public final class Casts {
         costScale[id] = newCostScale;
         Arrays.fill(repeatScale, id * Op.COUNT, (id + 1) * Op.COUNT, 1);
         next[id] = 0;
+        run[id] = 1;
         waitTicks[id] = 0;
         flightTicks[id] = 0;
         return id;
@@ -93,6 +96,7 @@ public final class Casts {
         costScale = Arrays.copyOf(costScale, size);
         repeatScale = Arrays.copyOf(repeatScale, size * Op.COUNT);
         next = Arrays.copyOf(next, size);
+        run = Arrays.copyOf(run, size);
         target = Arrays.copyOf(target, size);
         waitTicks = Arrays.copyOf(waitTicks, size);
         flightTicks = Arrays.copyOf(flightTicks, size);

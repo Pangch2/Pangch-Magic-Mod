@@ -44,6 +44,8 @@ final class SpellEffects {
     /** 이보다 많으면 문양이 겹치므로 줄인다. */
     private static final int FULL_SIZE_GLYPHS = 11;
     private static final float FADE_TICKS = 10;
+    /** 반복이 있는 마법진의 고리가 한 바퀴 도는 틱 */
+    private static final int SPIN_TICKS = 120;
     /** 이 위력부터 강한 마법으로 보고 빛나게 한다. */
     private static final float GLOW_POWER = 20;
 
@@ -145,11 +147,12 @@ final class SpellEffects {
             if (circle.phrase() == circle.runes().size() && time >= FADE_TICKS) continue;
             Vec3 at = player.getPosition(partialTick).subtract(state.cameraRenderState.pos);
             context.submitNodeCollector().submitCustomGeometry(context.poseStack(), TYPE,
-                    (pose, out) -> circle(pose, out, circle, time, (float) at.x, (float) at.y + 0.03f, (float) at.z));
+                    (pose, out) -> circle(pose, out, circle, time, (float) at.x, (float) at.y + 0.03f, (float) at.z,
+                            circle.runes().contains(Rune.REPEAT) ? (level.getGameTime() % SPIN_TICKS + partialTick) * Mth.TWO_PI / SPIN_TICKS : 0));
         }
     }
 
-    private static void circle(PoseStack.Pose pose, VertexConsumer out, CastCircle circle, float time, float x, float y, float z) {
+    private static void circle(PoseStack.Pose pose, VertexConsumer out, CastCircle circle, float time, float x, float y, float z, float spin) {
         int runes = circle.runes().size();
         float carving = Math.min(1, time / FADE_TICKS);
         boolean finished = circle.phrase() == runes;
@@ -158,7 +161,9 @@ final class SpellEffects {
         float scale = finished ? 1 + 0.2f * carving : 1;
 
         float radius = CIRCLE_RADIUS * scale;
-        quad(pose, out, x, y, z, radius, 0, 0, 0, 0, -radius, 0, 0, 0.5f,
+        float spinX = Mth.cos(spin) * radius;
+        float spinZ = Mth.sin(spin) * radius;
+        quad(pose, out, x, y, z, spinX, 0, spinZ, spinZ, 0, -spinX, 0, 0, 0.5f,
                 ARGB.color(circle.phrase() == 0 ? carving : alpha, circle.runes().getFirst().color()), LightCoordsUtil.FULL_BRIGHT);
 
         float half = 0.5f * scale * Math.min(1, (float) FULL_SIZE_GLYPHS / runes);

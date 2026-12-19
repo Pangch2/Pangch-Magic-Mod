@@ -22,11 +22,18 @@ public final class Op {
     /** 자동 조준. 남을 대상으로 잡지 않았으면 인자(블록) 거리 안에서 시야 중심에 가장 가까운 생물을 대상으로 잡는다. */
     public static final byte AIM = 8;
 
+    /** 대상이 없으면 다음 REPEAT까지 건너뛴다. SHOOT 바로 뒤에 있으면 빗나가도 마법이 끝나지 않는다. */
+    public static final byte HIT = 9;
+    /** 마법을 처음부터 다시 실행한다. 마법 안의 LIMIT 인자를 모두 더한 횟수만큼 실행했으면 다음 연산으로 넘어간다. */
+    public static final byte REPEAT = 10;
+    /** 마법의 실행 횟수를 제한한다. 놓인 위치와 상관없이 REPEAT가 읽는다. */
+    public static final byte LIMIT = 11;
+
     // 임시 비용. 비용 = 기본 + 인자 × 인자 비용. 기본이 0이면 무한히 커진 반복 배율과 곱해 NaN이 되므로 0을 쓰지 않는다.
-    //                                           SELF  LOOK  SHOOT  DAMAGE     PUSH  PULL  WAIT  CHECK  AIM
-    static final double[] BASE_COST = new double[]{0.1, 0.5,  1,     0.1,       0.1,  0.1,  0.1,  0.2,   1};
-    static final double[] ARG_COST = new double[]{ 0,   0.01, 0.02,  0.5,       1,    1,    0,    0,     0.02};
-    static final double[] MAX_ARG = new double[]{  0,   32,   100,   1_000_000, 10,   10,   60,   0,     32};
+    //                                           SELF  LOOK  SHOOT  DAMAGE     PUSH  PULL  WAIT  CHECK  AIM   HIT   REPEAT  LIMIT
+    static final double[] BASE_COST = new double[]{0.1, 0.5,  1,     0.1,       0.1,  0.1,  0.1,  0.2,   1,    0.1,  0.1,    0.1};
+    static final double[] ARG_COST = new double[]{ 0,   0.01, 0.02,  0.5,       1,    1,    0,    0,     0.02, 0,    0,      0};
+    static final double[] MAX_ARG = new double[]{  0,   32,   100,   1_000_000, 10,   10,   60,   0,     32,   0,    0,      100};
 
     static final int COUNT = BASE_COST.length;
 }

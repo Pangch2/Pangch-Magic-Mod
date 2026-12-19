@@ -1,5 +1,6 @@
 package pangch.pangchMagicMod.craft;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -37,10 +38,14 @@ public final class SpellTableMenu extends AbstractContainerMenu {
     }
 
     /** 제작대를 열지 않았거나 아직 열리지 않은 슬롯에 적는 요청은 무시한다. 룬이 없으면 슬롯을 비운다. */
-    // shortcut: 지금은 모든 룬이 시작 룬이라 배운 룬인지 확인하지 않는다, 룬 해금을 넣을 때 확인을 추가한다
     static void save(ServerPlayer player, int slot, List<Rune> runes) {
         if (!(player.containerMenu instanceof SpellTableMenu menu) || !menu.stillValid(player)) return;
         if (slot < 0 || slot >= Growth.slots(player)) return;
+        // 남의 마법서를 고칠 때는 화면에서도 배우지 않은 룬이 남아 있을 수 있다.
+        if (!Growth.knows(player, runes)) {
+            player.sendSystemMessage(Component.translatable("message.pangch-magic-mod.unknown_rune_save", slot + 1));
+            return;
+        }
         ItemStack book = SpellBookItem.held(player);
         List<List<Rune>> spells = new ArrayList<>(SpellBookItem.spells(book));
         while (spells.size() <= slot) spells.add(List.of());

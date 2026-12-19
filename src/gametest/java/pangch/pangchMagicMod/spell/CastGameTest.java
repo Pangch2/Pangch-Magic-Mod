@@ -310,6 +310,56 @@ public class CastGameTest {
     }
 
     @GameTest
+    public void repeatStopsAtTheLimitWhereverItIsPlaced(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1000);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(1.5, 1, 5.5));
+        bench.cast(Rune.compile(List.of(Rune.GAZE, Rune.DAMAGE, Rune.LIMIT, Rune.REPEAT, Rune.SELF, Rune.DAMAGE)), 1);
+        bench.tick(5);
+        helper.assertValueEqual(zombie.getHealth(), 8f, "health after three runs");
+        helper.assertValueEqual(bench.caster.getHealth(), 16f, "runes after the repeat should run once");
+        helper.assertTrue(bench.casts.spell[0] == null, "finished spell should be released");
+
+        zombie.setHealth(20);
+        bench.cast(spell(CraftMethod.TEXT, Op.LOOK, 10, Op.DAMAGE, 1, Op.REPEAT, 0, Op.LIMIT, 3, Op.LIMIT, 3), 1);
+        bench.tick(20);
+        helper.assertValueEqual(zombie.getHealth(), 14f, "limits should add up even after the repeat");
+        finish(helper, bench.caster);
+    }
+
+    @GameTest
+    public void endlessRepeatDrainsAllMana(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1000);
+        bench.cast(Rune.compile(List.of(Rune.SELF, Rune.REPEAT)), 1);
+        bench.tick(100);
+        helper.assertValueEqual(bench.vitals.mana[0], 0.0, "mana after an endless spell");
+        helper.assertTrue(bench.casts.spell[0] == null, "endless spell should end with the mana");
+        finish(helper, bench.caster);
+    }
+
+    @GameTest
+    public void missSkipsToTheRepeat(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1000);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(1.5, 1, 5.5));
+        Spell burst = spell(CraftMethod.TEXT, Op.SHOOT, 20, Op.HIT, 0, Op.DAMAGE, 4, Op.LIMIT, 3, Op.REPEAT, 0);
+        helper.setBlock(new BlockPos(1, 2, 3), Blocks.STONE);
+        bench.cast(burst, 1);
+        bench.tick(20);
+        helper.assertValueEqual(zombie.getHealth(), 20f, "health behind the wall");
+        assertClose(helper, 1000 - (1.4 + 0.1 + 0.1) * (1 + 1.2 + 1.44), bench.vitals.mana[0], "three misses should not pay for the damage");
+        helper.assertTrue(bench.casts.spell[0] == null, "finished spell should be released");
+
+        helper.setBlock(new BlockPos(1, 2, 3), Blocks.AIR);
+        bench.cast(burst, 1);
+        bench.tick(30);
+        helper.assertValueEqual(zombie.getHealth(), 8f, "health after three hits");
+        bench.cast(spell(CraftMethod.TEXT, Op.LOOK, 1, Op.HIT, 0, Op.SELF, 0, Op.DAMAGE, 1), 1);
+        bench.tick(2);
+        helper.assertValueEqual(bench.caster.getHealth(), 20f, "without a repeat the rest should be skipped");
+        helper.assertTrue(bench.casts.spell[0] == null, "skipped spell should be released");
+        finish(helper, bench.caster);
+    }
+
+    @GameTest
     public void spentManaGrowsMaximumFasterInDanger(GameTestHelper helper) {
         Bench bench = new Bench(helper, 1000);
         Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(1.5, 1, 5.5));
@@ -345,6 +395,7 @@ public class CastGameTest {
         ServerPlayer player = join(helper, profile);
         List<Rune> bolt = List.of(Rune.SHOOT, Rune.DAMAGE, Rune.DAMAGE);
         helper.assertValueEqual(Growth.slots(player), 1, "slots of a beginner");
+        helper.assertFalse(Growth.knows(player, Rune.REPEAT), "beginner should not know repeat");
         for (int i = 0; i < Growth.SPELL_MASTERY; i++) Growth.practice(player, bolt, 1);
         Growth growth = Growth.of(player);
         helper.assertValueEqual(growth.runes.get(Rune.DAMAGE), Growth.SPELL_MASTERY, "repeated runes should count once per cast");
@@ -356,6 +407,7 @@ public class CastGameTest {
         helper.assertFalse(growth.isSilent(List.of(Rune.SHOOT, Rune.DAMAGE)), "changed spell should start over");
         helper.assertValueEqual(growth.phraseTicks(Rune.SHOOT), 7, "ticks of a mastered rune");
         helper.assertValueEqual(Growth.slots(player), 4, "slots after practice");
+        helper.assertTrue(Growth.knows(player, Rune.REPEAT), "practice should teach repeat");
 
         ServerPlayer revived = players(helper).respawn(player, false, Entity.RemovalReason.KILLED);
         helper.assertTrue(Growth.of(revived).isSilent(bolt), "practice should survive death");

@@ -39,7 +39,7 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     private int slot;
 
     RuneScreen(SpellTableMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 176, 142);
+        super(menu, inventory, title, 176, 160);
         book = SpellBookItem.held(inventory.player);
         for (int i = 0; i < Growth.slots(inventory.player); i++) placed.add(new ArrayList<>(SpellBookItem.runes(book, i)));
         slot = Math.min(SlotScreen.selected, placed.size() - 1);
@@ -49,20 +49,20 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     protected void init() {
         super.init();
         for (Rune rune : Rune.values()) {
-            addRenderableWidget(new RuneButton(rune.ordinal(), 18, () -> rune, () -> {
+            addRenderableWidget(new RuneButton(rune.ordinal(), 18, !Growth.knows(minecraft.player, rune), () -> rune, () -> {
                 if (runes().size() < Rune.MAX_RUNES) runes().add(rune);
             }));
         }
         for (int i = 0; i < Rune.MAX_RUNES; i++) {
             int index = i;
-            addRenderableWidget(new RuneButton(index, 53, () -> index < runes().size() ? runes().get(index) : null, () -> runes().remove(index)));
+            addRenderableWidget(new RuneButton(index, 71, false, () -> index < runes().size() ? runes().get(index) : null, () -> runes().remove(index)));
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.pangch-magic-mod.save"), button -> {
             for (int i = 0; i < placed.size(); i++) {
                 if (!placed.get(i).equals(SpellBookItem.runes(book, i))) ClientPlayNetworking.send(new SaveRunesPayload(i, List.copyOf(placed.get(i))));
             }
             onClose();
-        }).bounds(leftPos + LEFT, topPos + 114, COLUMNS * CELL, 20).build());
+        }).bounds(leftPos + LEFT, topPos + 132, COLUMNS * CELL, 20).build());
         if (placed.size() > 1) {
             addSlotButton("<", 2, -1);
             addSlotButton(">", 1, 1);
@@ -71,7 +71,7 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
 
     private void addSlotButton(String label, int fromRight, int step) {
         addRenderableWidget(Button.builder(Component.literal(label), button -> slot = Math.floorMod(slot + step, placed.size()))
-                .bounds(leftPos + LEFT + COLUMNS * CELL - fromRight * 14, topPos + 39, 13, 13).build());
+                .bounds(leftPos + LEFT + COLUMNS * CELL - fromRight * 14, topPos + 57, 13, 13).build());
     }
 
     private List<Rune> runes() {
@@ -92,25 +92,28 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics) {
         graphics.text(font, title, LEFT + 1, 6, LABEL_COLOR, false);
-        graphics.text(font, Component.translatable("gui.pangch-magic-mod.spell", slot + 1, runes().size(), Rune.MAX_RUNES), LEFT + 1, 42, LABEL_COLOR, false);
+        graphics.text(font, Component.translatable("gui.pangch-magic-mod.spell", slot + 1, runes().size(), Rune.MAX_RUNES), LEFT + 1, 60, LABEL_COLOR, false);
     }
 
     /** 룬 한 칸. 놓인 룬은 계속 바뀌므로 그릴 때마다 읽는다. */
     private final class RuneButton extends AbstractButton {
 
+        /** 아직 배우지 않아 고를 수 없는 룬 */
+        private final boolean locked;
         private final Supplier<Rune> rune;
         private final Runnable action;
 
-        RuneButton(int index, int top, Supplier<Rune> rune, Runnable action) {
+        RuneButton(int index, int top, boolean locked, Supplier<Rune> rune, Runnable action) {
             super(leftPos + LEFT + index % COLUMNS * CELL, topPos + top + index / COLUMNS * CELL, CELL, CELL, CommonComponents.EMPTY);
+            this.locked = locked;
             this.rune = rune;
             this.action = action;
         }
 
-        /** 빈 칸은 누를 수도, 키보드로 고를 수도 없다. */
+        /** 빈 칸과 배우지 않은 룬은 누를 수도, 키보드로 고를 수도 없다. */
         @Override
         public boolean isActive() {
-            return super.isActive() && rune.get() != null;
+            return super.isActive() && !locked && rune.get() != null;
         }
 
         @Override
@@ -121,7 +124,8 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
         @Override
         public Component getMessage() {
             Rune shown = rune.get();
-            return shown == null ? CommonComponents.EMPTY : shown.displayName();
+            if (shown == null) return CommonComponents.EMPTY;
+            return locked ? Component.translatable("gui.pangch-magic-mod.locked_rune", shown.displayName(), shown.precision()) : shown.displayName();
         }
 
         @Override
@@ -130,6 +134,7 @@ final class RuneScreen extends AbstractContainerScreen<SpellTableMenu> {
             Rune shown = rune.get();
             if (shown == null) return;
             graphics.blitSprite(GuiPipeline.TEXTURED, PangchMagicMod.id("rune/" + shown.getSerializedName()), getX() + 1, getY() + 1, 16, 16);
+            if (locked) graphics.fill(getX() + 1, getY() + 1, getX() + 17, getY() + 17, 0xB0202020);
             if (isHighlighted()) graphics.fill(getX() + 1, getY() + 1, getX() + 17, getY() + 17, 0x80FFFFFF);
             if (isHovered()) graphics.setTooltipForNextFrame(getMessage(), graphics.mouseX(), graphics.mouseY());
         }

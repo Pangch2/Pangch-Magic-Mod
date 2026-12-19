@@ -38,5 +38,18 @@
   "chant.pangch-magic-mod.damage.brief": "꿰뚫어라",
   "chant.pangch-magic-mod.push.brief": "밀어내라",
   "chant.pangch-magic-mod.pull.brief": "끌어오라",
-  "chant.pangch-magic-mod.wait.brief": "멈추라"
+  "chant.pangch-magic-mod.wait.brief": "멈추라",
+  "rune.pangch-magic-mod.hit": "맞으면",
+  "rune.pangch-magic-mod.repeat": "반복",
+  "rune.pangch-magic-mod.limit": "제한",
+  "chant.pangch-magic-mod.hit": "닿았다면 이어져라",
+  "chant.pangch-magic-mod.repeat": "처음으로 돌아가 되풀이하라",
+  "chant.pangch-magic-mod.limit": "세 번을 넘지 말지어다",
+  "chant.pangch-magic-mod.hit.brief": "닿았다면",
+  "chant.pangch-magic-mod.repeat.brief": "되풀이하라",
+  "chant.pangch-magic-mod.limit.brief": "세 번만",
+  "gui.pangch-magic-mod.locked_rune": "%s (마력정밀도 %s에 깨달음)",
+  "message.pangch-magic-mod.learned_rune": "%s 룬을 깨달았습니다",
+  "message.pangch-magic-mod.unknown_rune": "배우지 않은 룬이 든 마법입니다",
+  "message.pangch-magic-mod.unknown_rune_save": "배우지 않은 룬이 있어 %s번 마법을 적지 못했습니다"
 }
