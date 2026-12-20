@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "pangch-magic-mod:item/scroll",
+    "layer1": "pangch-magic-mod:item/scroll_seal"
+  }
+}

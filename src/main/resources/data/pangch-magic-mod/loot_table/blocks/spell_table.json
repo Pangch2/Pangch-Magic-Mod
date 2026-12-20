@@ -9,6 +9,13 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "pangch-magic-mod:spell_table",
+            "state": {
+              "right": "false"
+            }
+          },
           "name": "pangch-magic-mod:spell_table"
         }
       ]

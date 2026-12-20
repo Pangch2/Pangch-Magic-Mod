@@ -1,0 +1,109 @@
+{
+  "textures": {
+    "particle": "pangch-magic-mod:item/spell_book_model",
+    "book": "pangch-magic-mod:item/spell_book_model"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [0, -90, 0],
+      "translation": [0, 3, 1],
+      "scale": [0.55, 0.55, 0.55]
+    },
+    "firstperson_righthand": {
+      "rotation": [-5, -30, 5],
+      "translation": [1, 2.6, 0],
+      "scale": [0.42, 0.42, 0.42]
+    },
+    "firstperson_lefthand": {
+      "rotation": [-5, -30, 5],
+      "translation": [1, 2.6, 0],
+      "scale": [0.42, 0.42, 0.42]
+    }
+  },
+  "elements": [
+    {
+      "from": [2.5, 1, 9],
+      "to": [13.5, 15, 10],
+      "faces": {
+        "south": {
+          "uv": [0, 0, 2.75, 3.5],
+          "texture": "#book"
+        },
+        "north": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        },
+        "east": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        },
+        "up": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        },
+        "down": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        }
+      }
+    },
+    {
+      "from": [2.5, 1, 6],
+      "to": [13.5, 15, 7],
+      "faces": {
+        "north": {
+          "uv": [3, 0, 5.75, 3.5],
+          "texture": "#book"
+        },
+        "south": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        },
+        "east": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        },
+        "up": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        },
+        "down": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        }
+      }
+    },
+    {
+      "from": [2.5, 1, 6],
+      "to": [2.5, 15, 10],
+      "faces": {
+        "west": {
+          "uv": [6, 0, 7, 3.5],
+          "texture": "#book"
+        },
+        "east": {
+          "texture": "#book",
+          "uv": [7.5, 0, 7.75, 0.25]
+        }
+      }
+    },
+    {
+      "from": [2.5, 2, 7],
+      "to": [13, 14, 9],
+      "faces": {
+        "east": {
+          "uv": [6, 4, 6.5, 7],
+          "texture": "#book"
+        },
+        "up": {
+          "uv": [7.5, 4, 10, 4.5],
+          "texture": "#book"
+        },
+        "down": {
+          "uv": [7.5, 4, 10, 4.5],
+          "texture": "#book"
+        }
+      }
+    }
+  ]
+}

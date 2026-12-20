@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import pangch.pangchMagicMod.spell.Growth;
 
 import java.util.UUID;
 
@@ -178,13 +179,65 @@ public class VitalsGameTest {
     public void seeCommandNeedsCheats(GameTestHelper helper) {
         ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "viewer"));
         VITALS.mana[PlayerVitals.id(player)] = 0.5;
-        helper.assertFalse(runSee(helper, player, LevelBasedPermissionSet.ALL).contains("0.5"), "mana shown without cheats");
-        helper.assertTrue(runSee(helper, player, LevelBasedPermissionSet.GAMEMASTER).contains("0.5"), "mana not shown with cheats");
+        helper.assertFalse(run(helper, player, LevelBasedPermissionSet.ALL, "pangch see").contains("0.5"), "mana shown without cheats");
+        helper.assertTrue(run(helper, player, LevelBasedPermissionSet.GAMEMASTER, "pangch see").contains("0.5"), "mana not shown with cheats");
         players(helper).remove(player);
         helper.succeed();
     }
 
-    private static String runSee(GameTestHelper helper, ServerPlayer player, PermissionSet permissions) {
+    @GameTest
+    public void setCommandChangesVitals(GameTestHelper helper) {
+        ServerPlayer player = join(helper, new GameProfile(UUID.randomUUID(), "setter"));
+        int id = PlayerVitals.id(player);
+        run(helper, player, LevelBasedPermissionSet.ALL, "pangch set max_mana 7");
+        helper.assertTrue(VITALS.maxMana[id] != 7, "set without cheats");
+
+        for (String command : new String[]{"max_mana 100", "mana 500", "mana_regen 2", "max_life 200", "life 50", "life_regen 20"}) {
+            run(helper, player, LevelBasedPermissionSet.GAMEMASTER, "pangch set " + command);
+        }
+        helper.assertValueEqual(VITALS.maxMana[id], 100.0, "max mana");
+        helper.assertValueEqual(VITALS.mana[id], 100.0, "mana is capped at the maximum");
+        helper.assertValueEqual(VITALS.manaRegen[id], 2.0, "mana regen");
+        helper.assertValueEqual(VITALS.maxLife[id], 200.0, "max life");
+        helper.assertValueEqual(VITALS.life[id], 50.0, "life");
+        run(helper, player, LevelBasedPermissionSet.GAMEMASTER, "pangch set max_mana 0");
+        helper.assertValueEqual(VITALS.maxMana[id], 100.0, "max mana below the minimum");
+
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(VITALS.life[id] > 50, "life regen should heal without rest");
+            players(helper).remove(player);
+            ServerPlayer rejoined = join(helper, player.getGameProfile());
+            helper.assertValueEqual(VITALS.baseLifeRegen[PlayerVitals.id(rejoined)], 20.0, "life regen after rejoin");
+            players(helper).remove(rejoined);
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void commandsTargetOtherPlayers(GameTestHelper helper) {
+        ServerPlayer admin = join(helper, new GameProfile(UUID.randomUUID(), "admin"));
+        ServerPlayer target = join(helper, new GameProfile(UUID.randomUUID(), "target"));
+        VITALS.mana[PlayerVitals.id(admin)] = 0.5;
+        double adminMax = VITALS.maxMana[PlayerVitals.id(admin)];
+
+        run(helper, admin, LevelBasedPermissionSet.GAMEMASTER, "pangch set max_mana 100 target");
+        helper.assertValueEqual(VITALS.maxMana[PlayerVitals.id(target)], 100.0, "max mana of the target");
+        helper.assertValueEqual(VITALS.maxMana[PlayerVitals.id(admin)], adminMax, "max mana of the admin");
+        helper.assertFalse(run(helper, admin, LevelBasedPermissionSet.GAMEMASTER, "pangch see target").contains("0.5"), "admin shown instead of the target");
+
+        run(helper, admin, LevelBasedPermissionSet.GAMEMASTER, "pangch set level 5 target");
+        helper.assertValueEqual(Growth.slots(target), 6, "slots at level 5");
+        helper.assertTrue(run(helper, admin, LevelBasedPermissionSet.GAMEMASTER, "pangch see target").contains("5.0"), "level of the target");
+        helper.assertValueEqual(Growth.slots(admin), 1, "slots of the admin");
+        run(helper, admin, LevelBasedPermissionSet.GAMEMASTER, "pangch set level 0 target");
+        helper.assertValueEqual(Growth.slots(target), 1, "slots after lowering the level");
+
+        players(helper).remove(admin);
+        players(helper).remove(target);
+        helper.succeed();
+    }
+
+    private static String run(GameTestHelper helper, ServerPlayer player, PermissionSet permissions, String command) {
         StringBuilder output = new StringBuilder();
         CommandSource capture = new CommandSource() {
             @Override
@@ -208,7 +261,7 @@ public class VitalsGameTest {
             }
         };
         helper.getLevel().getServer().getCommands().performPrefixedCommand(
-                player.createCommandSourceStack().withSource(capture).withPermission(permissions), "pangch see");
+                player.createCommandSourceStack().withSource(capture).withPermission(permissions), command);
         return output.toString();
     }
 

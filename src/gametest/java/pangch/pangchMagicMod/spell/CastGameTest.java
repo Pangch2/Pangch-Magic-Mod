@@ -7,7 +7,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
@@ -25,7 +24,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,7 +39,7 @@ public class CastGameTest {
     private static final Spell BOLT = spell(CraftMethod.TEXT, Op.SHOOT, 20, Op.DAMAGE, 4, Op.PUSH, 1);
 
     /** 실제 서버 틱과 상관없이 직접 한 틱씩 진행하는 시전 */
-    private static final class Bench {
+    static final class Bench {
         final Casts casts = new Casts();
         final Vitals vitals = new Vitals();
         final ServerPlayer caster;
@@ -78,6 +79,27 @@ public class CastGameTest {
         bench.tick(1);
         assertClose(helper, 1000 - 2 * 0.1 * (1 + 1.2 + 1.44 + 1.728 + 2.0736) - 2 * 0.6, bench.vitals.mana[0], "mana after all ops");
         helper.assertTrue(bench.casts.spell[0] == null, "finished spell should be released");
+        finish(helper, bench.caster);
+    }
+
+    /** 범위가 큰 마법이 다른 테스트에 닿지 않게 높은 하늘에서 쓴다. */
+    @GameTest
+    public void everyScrollSpellRunsToItsEnd(GameTestHelper helper) {
+        Bench bench = new Bench(helper, 1);
+        Vec3 sky = new Vec3(1.5, 150, 1.5);
+        Set<Magic> bolts = EnumSet.of(Magic.RUBY_DREAM, Magic.FIREBALL, Magic.ICE_BOLT, Magic.CONE_FROST, Magic.REVENDA, Magic.MANA_SHOWER);
+        for (Magic magic : Magic.values()) {
+            bench.caster.snapTo(helper.absoluteVec(sky), 0, 0);
+            bench.caster.setHealth(20);
+            Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, sky.add(0, 0, 3));
+            int id = bench.casts.start(bench.caster, magic.spell(), 0, 1);
+            bench.casts.scroll[id] = true;
+            bench.tick(1300);
+            for (Spell left : bench.casts.spell) helper.assertTrue(left == null, magic + " should end");
+            helper.assertValueEqual(bench.vitals.mana[0], 1.0, "caster mana after " + magic);
+            if (bolts.contains(magic)) helper.assertTrue(zombie.getHealth() < 20, magic + " should hurt the zombie");
+            zombie.discard();
+        }
         finish(helper, bench.caster);
     }
 
@@ -154,7 +176,7 @@ public class CastGameTest {
         for (int y = 1; y <= 3; y++) for (int x = 1; x <= 2; x++) helper.setBlock(new BlockPos(x, y, 3), Blocks.STONE);
         bench.cast(rune, 1);
         bench.tick(1);
-        helper.assertTrue(CastEffects.target(bench.casts, 0) == null, "hidden zombie must not be targeted");
+        helper.assertTrue(CastAim.target(bench.casts, 0) == null, "hidden zombie must not be targeted");
         bench.casts.release(0);
 
         for (int y = 1; y <= 3; y++) for (int x = 1; x <= 2; x++) helper.setBlock(new BlockPos(x, y, 3), Blocks.AIR);
@@ -201,21 +223,23 @@ public class CastGameTest {
         Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(1.5, 1, 5.5));
         bench.chant(Rune.GAZE, Rune.DAMAGE);
         bench.tick(1);
-        Display.TextDisplay bubble = bench.casts.bubble[0];
-        helper.assertValueEqual(bubble.getText(), Rune.GAZE.phrase(false), "first phrase");
-        helper.assertValueEqual(bench.caster.getAttached(PlayerCasts.CIRCLE).phrase(), 0, "first glyph");
-        bench.caster.setPos(bench.caster.position().add(0, 0, 1));
+        helper.assertValueEqual(circle(bench).line(), Rune.GAZE.phrase(false), "first phrase");
+        helper.assertValueEqual(circle(bench).ticks(), CastSystem.TICKS_PER_PHRASE, "time to write the first phrase");
+        helper.assertValueEqual(circle(bench).phrase(), 0, "first glyph");
         bench.tick(CastSystem.TICKS_PER_PHRASE);
-        helper.assertValueEqual(bubble.getText(), Rune.DAMAGE.phrase(false), "second phrase");
-        helper.assertValueEqual(bubble.getZ(), bench.caster.getZ(), "bubble should follow the caster");
+        helper.assertValueEqual(circle(bench).line(), Rune.DAMAGE.phrase(false), "second phrase");
         bench.tick(CastSystem.TICKS_PER_PHRASE - 1);
         helper.assertValueEqual(zombie.getHealth(), 20f, "health during the chant");
         helper.assertValueEqual(bench.vitals.mana[0], 1000.0, "mana during the chant");
         bench.tick(1);
         helper.assertValueEqual(zombie.getHealth(), 16f, "health after the chant");
-        helper.assertTrue(bubble.isRemoved(), "bubble should disappear after the chant");
-        helper.assertValueEqual(bench.caster.getAttached(PlayerCasts.CIRCLE).phrase(), 2, "finished circle");
+        helper.assertValueEqual(circle(bench).line().getString(), "", "phrase should disappear after the chant");
+        helper.assertValueEqual(circle(bench).phrase(), 2, "finished circle");
         finish(helper, bench.caster);
+    }
+
+    private static CastCircle circle(Bench bench) {
+        return bench.caster.getAttached(PlayerCasts.CIRCLE);
     }
 
     @GameTest
@@ -223,11 +247,11 @@ public class CastGameTest {
         Bench bench = new Bench(helper, 1000);
         bench.chant(Map.of(Rune.SELF, "%s 나를 보라"), Rune.SELF, Rune.WAIT);
         bench.tick(1);
-        Component written = bench.casts.bubble[0].getText();
+        Component written = circle(bench).line();
         helper.assertValueEqual(written.getString(), "%s 나를 보라", "written phrase");
         helper.assertValueEqual(written.getStyle(), Rune.SELF.phrase(false).getStyle(), "written phrase keeps the color of its rune");
         bench.tick(CastSystem.TICKS_PER_PHRASE);
-        helper.assertValueEqual(bench.casts.bubble[0].getText(), Rune.WAIT.phrase(false), "phrase that was not written");
+        helper.assertValueEqual(circle(bench).line(), Rune.WAIT.phrase(false), "phrase that was not written");
         bench.casts.release(0);
         finish(helper, bench.caster);
     }
@@ -237,14 +261,13 @@ public class CastGameTest {
         Bench bench = new Bench(helper, 1000);
         ItemStack book = bench.chant(Rune.SELF, Rune.WAIT);
         bench.tick(1);
-        Display.TextDisplay bubble = bench.casts.bubble[0];
         bench.caster.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         bench.caster.setItemInHand(InteractionHand.OFF_HAND, book);
         bench.tick(1);
         helper.assertTrue(bench.casts.spell[0] != null, "moving the book to the other hand should be fine");
         bench.caster.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         bench.tick(1);
-        helper.assertTrue(bench.casts.spell[0] == null && bubble.isRemoved(), "putting the book away should stop the chant");
+        helper.assertTrue(bench.casts.spell[0] == null, "putting the book away should stop the chant");
         helper.assertFalse(bench.caster.hasAttached(PlayerCasts.CIRCLE), "circle should vanish when the chant stops");
         finish(helper, bench.caster);
     }
@@ -463,28 +486,29 @@ public class CastGameTest {
         GameProfile profile = new GameProfile(UUID.randomUUID(), "student");
         ServerPlayer player = join(helper, profile);
         List<Rune> bolt = List.of(Rune.SHOOT, Rune.DAMAGE, Rune.DAMAGE);
+        String key = key(Rune.SHOOT, Rune.DAMAGE, Rune.DAMAGE);
         helper.assertValueEqual(Growth.slots(player), 1, "slots of a beginner");
         helper.assertFalse(Growth.knows(player, Rune.REPEAT), "beginner should not know repeat");
-        for (int i = 0; i < Growth.SPELL_MASTERY; i++) Growth.practice(player, bolt, 1);
+        for (int i = 0; i < Growth.SPELL_MASTERY; i++) Growth.practice(player, bolt, key, 1);
         Growth growth = Growth.of(player);
         helper.assertValueEqual(growth.runes.get(Rune.DAMAGE), Growth.SPELL_MASTERY, "repeated runes should count once per cast");
         helper.assertValueEqual(growth.phrase(Rune.SHOOT, Map.of()), Rune.SHOOT.phrase(true), "familiar phrase");
         helper.assertValueEqual(growth.phrase(Rune.PUSH, Map.of()), Rune.PUSH.phrase(false), "unfamiliar phrase");
-        helper.assertFalse(growth.isSilent(bolt), "runes are not familiar enough yet");
+        helper.assertFalse(growth.isSilent(bolt, key), "runes are not familiar enough yet");
         helper.assertTrue(Growth.canRephrase(player, Rune.SHOOT) && !Growth.canRephrase(player, Rune.PUSH), "only familiar runes can be rephrased");
-        for (int i = Growth.SPELL_MASTERY; i < Growth.RUNE_MASTERY; i++) Growth.practice(player, bolt, 1);
-        helper.assertTrue(growth.isSilent(bolt), "mastered spell should need no chant");
-        helper.assertFalse(growth.isSilent(List.of(Rune.SHOOT, Rune.DAMAGE)), "changed spell should start over");
+        for (int i = Growth.SPELL_MASTERY; i < Growth.RUNE_MASTERY; i++) Growth.practice(player, bolt, key, 1);
+        helper.assertTrue(growth.isSilent(bolt, key), "mastered spell should need no chant");
+        helper.assertFalse(growth.isSilent(List.of(Rune.SHOOT, Rune.DAMAGE), key(Rune.SHOOT, Rune.DAMAGE)), "changed spell should start over");
         helper.assertValueEqual(growth.phraseTicks(Rune.SHOOT), 7, "ticks of a mastered rune");
         helper.assertValueEqual(Growth.slots(player), 4, "slots after practice");
         helper.assertTrue(Growth.knows(player, Rune.REPEAT), "practice should teach repeat");
 
         ServerPlayer revived = players(helper).respawn(player, false, Entity.RemovalReason.KILLED);
-        helper.assertTrue(Growth.of(revived).isSilent(bolt), "practice should survive death");
+        helper.assertTrue(Growth.of(revived).isSilent(bolt, key), "practice should survive death");
         helper.assertValueEqual(Growth.slots(revived), 4, "slots after death");
         players(helper).remove(revived);
         ServerPlayer rejoined = join(helper, profile);
-        helper.assertTrue(Growth.of(rejoined).isSilent(bolt), "practice should survive rejoining");
+        helper.assertTrue(Growth.of(rejoined).isSilent(bolt, key), "practice should survive rejoining");
         helper.assertValueEqual(Growth.slots(rejoined), 4, "slots after rejoining");
         helper.assertTrue(Growth.canRephrase(rejoined, Rune.SHOOT), "familiar runes after rejoining");
         finish(helper, rejoined);
@@ -497,7 +521,7 @@ public class CastGameTest {
         List<Rune> spell = List.of(Rune.SELF, Rune.DAMAGE);
         Growth growth = Growth.of(caster);
         for (Rune rune : spell) growth.runes.put(rune, Growth.RUNE_MASTERY);
-        growth.spells.put(Growth.key(spell), Growth.SPELL_MASTERY);
+        growth.spells.put(key(Rune.SELF, Rune.DAMAGE), Growth.SPELL_MASTERY);
         ItemStack book = new ItemStack(Items.BOOK);
         caster.setItemInHand(InteractionHand.MAIN_HAND, book);
         for (int i = 0; i < 3; i++) PlayerCasts.chant(caster, book, spell, Map.of(), new MagicConfig());
@@ -512,7 +536,7 @@ public class CastGameTest {
     public void invalidSpellsAreRejected(GameTestHelper helper) {
         double[] badDamage = {Double.NaN, -1, Double.POSITIVE_INFINITY};
         for (double arg : badDamage) assertRejected(helper, new byte[]{Op.DAMAGE}, new double[]{arg});
-        assertRejected(helper, new byte[]{Op.LOOK}, new double[]{33});
+        assertRejected(helper, new byte[]{Op.LOOK}, new double[]{65});
         assertRejected(helper, new byte[]{-1}, new double[]{0});
         assertRejected(helper, new byte[]{(byte) Op.COUNT}, new double[]{0});
         assertRejected(helper, new byte[]{Op.SELF}, new double[0]);
@@ -538,8 +562,12 @@ public class CastGameTest {
         helper.succeed();
     }
 
+    private static String key(Rune... runes) {
+        return Growth.key(List.of(runes), Rune.compile(List.of(runes)));
+    }
+
     /** 연산과 인자를 번갈아 적는다. */
-    private static Spell spell(CraftMethod method, double... opsAndArgs) {
+    static Spell spell(CraftMethod method, double... opsAndArgs) {
         byte[] ops = new byte[opsAndArgs.length / 2];
         double[] args = new double[ops.length];
         for (int i = 0; i < ops.length; i++) {
@@ -558,11 +586,11 @@ public class CastGameTest {
         helper.fail("invalid spell was accepted");
     }
 
-    private static void assertClose(GameTestHelper helper, double expected, double actual, String what) {
+    static void assertClose(GameTestHelper helper, double expected, double actual, String what) {
         helper.assertValueInBetween(expected - 1e-6, actual, expected + 1e-6, what);
     }
 
-    private static void finish(GameTestHelper helper, ServerPlayer player) {
+    static void finish(GameTestHelper helper, ServerPlayer player) {
         players(helper).remove(player);
         helper.succeed();
     }

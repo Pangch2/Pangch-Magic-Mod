@@ -30,8 +30,11 @@ public class CastClientTest implements FabricClientGameTest {
             context.takeScreenshot("slot-screen");
             RuneScreenClientTest.click(context, 1);
             check("choosing a spell should close the screen", context.computeOnClient(client -> client.gui.screen() == null));
+            context.takeScreenshot("closed-book");
             context.getInput().pressKey(PangchMagicModClient.CAST);
-            context.waitTicks(30);
+            context.waitTicks(10);
+            context.takeScreenshot("chant-first-person-start");
+            context.waitTicks(20);
             context.takeScreenshot("chant-first-person");
             context.getInput().pressKey(PangchMagicModClient.CANCEL);
             context.waitTicks(70);
@@ -45,6 +48,10 @@ public class CastClientTest implements FabricClientGameTest {
             context.getInput().pressKey(PangchMagicModClient.CAST);
             context.waitTicks(50);
             context.takeScreenshot("chant-third-person");
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+            context.waitTicks(2);
+            context.takeScreenshot("chant-front");
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             context.waitFor(client -> MagicCircle.finished(client.player.getAttached(PlayerCasts.CIRCLE)));
             context.waitTicks(5);
             context.takeScreenshot("bolt");

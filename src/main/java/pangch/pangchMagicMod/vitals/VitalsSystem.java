@@ -2,7 +2,7 @@ package pangch.pangchMagicMod.vitals;
 
 public final class VitalsSystem {
 
-    static final double MAX = 1_000_000;
+    public static final double MAX = 1_000_000;
     /** 임시 값. 쓴 마나 중 최대치로 쌓이는 비율 */
     private static final double MANA_GROWTH = 0.01;
     // 임시 값: 명상
@@ -34,7 +34,7 @@ public final class VitalsSystem {
                 v.focusTicks[id]--;
             }
             v.mana[id] = Math.min(v.mana[id] + manaRegen * SECONDS_PER_TICK, maxMana(v, id));
-            v.life[id] = Math.min(v.life[id] + lifeRegen * v.maxLife[id] * SECONDS_PER_TICK, maxLife(v, id));
+            v.life[id] = Math.min(v.life[id] + (lifeRegen * v.maxLife[id] + v.baseLifeRegen[id]) * SECONDS_PER_TICK, maxLife(v, id));
             if (v.weakTicks[id] > 0) v.weakTicks[id]--;
         }
     }

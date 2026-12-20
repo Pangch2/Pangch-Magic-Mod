@@ -14,6 +14,8 @@ public final class Vitals {
     public double[] manaRegen = new double[16];
     public double[] maxLife = new double[16];
     public double[] life = new double[16];
+    /** 상황과 상관없이 초당 차는 생명력. 커맨드로만 정한다. */
+    public double[] baseLifeRegen = new double[16];
     /** 초당 생명력 회복 비율 (최대 생명력 = 1) */
     public double[] lifeRegen = new double[16];
     /** 부활 후 최대치가 줄어 있는 남은 틱 */
@@ -33,6 +35,7 @@ public final class Vitals {
             manaRegen = Arrays.copyOf(manaRegen, size);
             maxLife = Arrays.copyOf(maxLife, size);
             life = Arrays.copyOf(life, size);
+            baseLifeRegen = Arrays.copyOf(baseLifeRegen, size);
             lifeRegen = Arrays.copyOf(lifeRegen, size);
             weakTicks = Arrays.copyOf(weakTicks, size);
             meditating = Arrays.copyOf(meditating, size);

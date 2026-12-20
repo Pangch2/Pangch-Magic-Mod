@@ -36,6 +36,7 @@ Gradle 데몬은 `gradle/gradle-daemon-jvm.properties`에 따라 Java 25를 사�
 
 루트의 `resources/`는 SVG 같은 원본 리소스를 모아두는 폴더다. 빌드에 포함되지 않으며, 게임에서 쓰는 파일은 변환해서 `src/main/resources/assets/pangch-magic-mod/`에 둔다.
 
+- `resources/MagicArt.java` → 마법진, 화면, 마법서, 스크롤, 제작대, 상태 효과 그림. 고친 뒤 루트에서 `java -Dfile.encoding=UTF-8 resources/MagicArt.java`로 다시 만든다
 - `resources/mod-icon.png` → 모드 아이콘 (32×32 원본을 128×128로 nearest-neighbor 확대)
 
 ## 설계 원칙 (ECS / DOD)

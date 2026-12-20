@@ -8,12 +8,20 @@
     "fabric-gametest": [
       "pangch.pangchMagicMod.vitals.VitalsGameTest",
       "pangch.pangchMagicMod.spell.CastGameTest",
+      "pangch.pangchMagicMod.spell.CodeGameTest",
+      "pangch.pangchMagicMod.spell.FormGameTest",
+      "pangch.pangchMagicMod.spell.ClashGameTest",
+      "pangch.pangchMagicMod.spell.ReactionGameTest",
+      "pangch.pangchMagicMod.spell.TerrainGameTest",
+      "pangch.pangchMagicMod.spell.LessonGameTest",
       "pangch.pangchMagicMod.meditation.MeditationGameTest",
       "pangch.pangchMagicMod.craft.SpellTableGameTest"
     ],
     "fabric-client-gametest": [
       "pangch.pangchMagicMod.client.RuneScreenClientTest",
       "pangch.pangchMagicMod.client.CastClientTest",
+      "pangch.pangchMagicMod.client.MethodScreenClientTest",
+      "pangch.pangchMagicMod.client.ScrollClientTest",
       "pangch.pangchMagicMod.client.MeditationClientTest"
     ]
   },

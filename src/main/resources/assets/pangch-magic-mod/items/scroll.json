@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "pangch-magic-mod:item/scroll",
+    "tints": [
+      { "type": "minecraft:constant", "value": 16777215 },
+      { "type": "pangch-magic-mod:element" }
+    ]
+  }
+}

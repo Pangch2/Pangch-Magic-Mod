@@ -1,0 +1,119 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/obsidian",
+    "stone": "minecraft:block/obsidian",
+    "cloth": "pangch-magic-mod:block/spell_table"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 1],
+      "to": [15, 2, 15],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "up": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "from": [3, 2, 3],
+      "to": [13, 9, 13],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "from": [0, 9, 0],
+      "to": [16, 12, 16],
+      "faces": {
+        "north": {
+          "texture": "#stone"
+        },
+        "east": {
+          "texture": "#stone"
+        },
+        "south": {
+          "texture": "#stone"
+        },
+        "west": {
+          "texture": "#stone"
+        },
+        "down": {
+          "texture": "#stone"
+        },
+        "up": {
+          "uv": [4, 4, 0, 0],
+          "texture": "#cloth"
+        }
+      }
+    },
+    {
+      "from": [0, 4, -0.1],
+      "to": [16, 12, -0.1],
+      "faces": {
+        "north": {
+          "uv": [0, 4, 4, 6],
+          "texture": "#cloth"
+        },
+        "south": {
+          "uv": [4, 4, 0, 6],
+          "texture": "#cloth"
+        }
+      }
+    },
+    {
+      "from": [0, 4, 16.1],
+      "to": [16, 12, 16.1],
+      "faces": {
+        "south": {
+          "uv": [4, 4, 8, 6],
+          "texture": "#cloth"
+        },
+        "north": {
+          "uv": [8, 4, 4, 6],
+          "texture": "#cloth"
+        }
+      }
+    },
+    {
+      "from": [16.1, 4, 0],
+      "to": [16.1, 12, 16],
+      "faces": {
+        "west": {
+          "uv": [8, 4, 12, 6],
+          "texture": "#cloth"
+        },
+        "east": {
+          "uv": [8, 4, 12, 6],
+          "texture": "#cloth"
+        }
+      }
+    }
+  ]
+}

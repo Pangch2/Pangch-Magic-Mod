@@ -1,0 +1,33 @@
+{
+  "values": [
+    "minecraft:iron_block",
+    "minecraft:gold_block",
+    "minecraft:netherite_block",
+    "minecraft:raw_iron_block",
+    "minecraft:raw_copper_block",
+    "minecraft:raw_gold_block",
+    "minecraft:iron_door",
+    "minecraft:iron_trapdoor",
+    "minecraft:heavy_weighted_pressure_plate",
+    "minecraft:light_weighted_pressure_plate",
+    "minecraft:hopper",
+    "#minecraft:copper",
+    "#minecraft:copper_chests",
+    "#minecraft:bars",
+    "#minecraft:chains",
+    "#minecraft:lightning_rods",
+    "#minecraft:rails",
+    "#minecraft:anvil",
+    "#minecraft:cauldrons",
+    "minecraft:cut_copper",
+    "minecraft:waxed_cut_copper",
+    "minecraft:copper_grate",
+    "minecraft:waxed_copper_grate",
+    "minecraft:copper_bulb",
+    "minecraft:waxed_copper_bulb",
+    "minecraft:copper_trapdoor",
+    "minecraft:waxed_copper_trapdoor",
+    "minecraft:copper_door",
+    "minecraft:waxed_copper_door"
+  ]
+}

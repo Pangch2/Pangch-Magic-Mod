@@ -1,7 +1,34 @@
 {
   "variants": {
-    "": {
-      "model": "pangch-magic-mod:block/spell_table"
+    "facing=north,right=false": {
+      "model": "pangch-magic-mod:block/spell_table_left"
+    },
+    "facing=north,right=true": {
+      "model": "pangch-magic-mod:block/spell_table_right"
+    },
+    "facing=east,right=false": {
+      "model": "pangch-magic-mod:block/spell_table_left",
+      "y": 90
+    },
+    "facing=east,right=true": {
+      "model": "pangch-magic-mod:block/spell_table_right",
+      "y": 90
+    },
+    "facing=south,right=false": {
+      "model": "pangch-magic-mod:block/spell_table_left",
+      "y": 180
+    },
+    "facing=south,right=true": {
+      "model": "pangch-magic-mod:block/spell_table_right",
+      "y": 180
+    },
+    "facing=west,right=false": {
+      "model": "pangch-magic-mod:block/spell_table_left",
+      "y": 270
+    },
+    "facing=west,right=true": {
+      "model": "pangch-magic-mod:block/spell_table_right",
+      "y": 270
     }
   }
 }

@@ -5,7 +5,10 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AvatarRendererMixin",
-    "LivingEntityRendererMixin"
+    "FontAccessor",
+    "LevelExtractorMixin",
+    "LivingEntityRendererMixin",
+    "MultiLineEditBoxAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

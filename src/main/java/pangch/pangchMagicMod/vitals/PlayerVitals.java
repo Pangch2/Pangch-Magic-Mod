@@ -28,6 +28,8 @@ import java.util.UUID;
 public final class PlayerVitals {
 
     public static final Vitals VITALS = new Vitals();
+    /** 마나 자체의 색. 마력계열 마법의 색({@code Element.MANA})과 다르다. */
+    public static final int MANA_COLOR = 0x8FE9FF;
 
     // 임시 값: 초당 생명력 회복 비율
     private static final double REGENERATION_PER_LEVEL = 0.02;
@@ -76,6 +78,7 @@ public final class PlayerVitals {
         VITALS.life[id] = data.life();
         VITALS.weakTicks[id] = data.weakTicks();
         VITALS.focusTicks[id] = data.focusTicks();
+        VITALS.baseLifeRegen[id] = data.lifeRegen();
         IDS.put(player.getUUID(), id);
     }
 
@@ -84,7 +87,8 @@ public final class PlayerVitals {
         int id = id(player);
         if (id < 0) return; // 접속이 끝나기 전에 끊겼거나, LEAVE에서 이미 저장했다.
         player.setAttached(SAVED, new VitalsData(VITALS.maxMana[id], VITALS.mana[id], VITALS.manaRegen[id],
-                VITALS.maxLife[id], VITALS.life[id], VITALS.weakTicks[id], VITALS.focusTicks[id]));
+                VITALS.maxLife[id], VITALS.life[id], VITALS.weakTicks[id], VITALS.focusTicks[id],
+                VITALS.baseLifeRegen[id]));
     }
 
     public static void tick(MinecraftServer server) {
@@ -116,8 +120,12 @@ public final class PlayerVitals {
     public static Component describe(ServerPlayer player) {
         int id = id(player);
         return Component.translatable("commands.pangch-magic-mod.see",
-                format(VITALS.mana[id]), format(VitalsSystem.maxMana(VITALS, id)), String.format(Locale.ROOT, "%.3f", VITALS.manaRegen[id]),
-                format(VITALS.life[id]), format(VitalsSystem.maxLife(VITALS, id)));
+                mana(format(VITALS.mana[id])), mana(format(VitalsSystem.maxMana(VITALS, id))), mana(String.format(Locale.ROOT, "%.3f", VITALS.manaRegen[id])),
+                format(VITALS.life[id]), format(VitalsSystem.maxLife(VITALS, id)), String.format(Locale.ROOT, "%.3f", VITALS.baseLifeRegen[id]));
+    }
+
+    private static Component mana(String value) {
+        return Component.literal(value).withColor(MANA_COLOR);
     }
 
     private static String format(double value) {

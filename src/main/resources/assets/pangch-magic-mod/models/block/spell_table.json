@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/cube_bottom_top",
-  "textures": {
-    "top": "pangch-magic-mod:block/spell_table_top",
-    "side": "pangch-magic-mod:block/spell_table_side",
-    "bottom": "minecraft:block/obsidian"
-  }
-}

@@ -1,6 +1,39 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "pangch-magic-mod:item/spell_book"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": ["gui", "ground", "fixed", "on_shelf"],
+        "model": {
+          "type": "minecraft:model",
+          "model": "pangch-magic-mod:item/spell_book"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:range_dispatch",
+      "property": "pangch-magic-mod:book_openness",
+      "entries": [
+        {
+          "threshold": 0.25,
+          "model": {
+            "type": "minecraft:model",
+            "model": "pangch-magic-mod:item/spell_book_half"
+          }
+        },
+        {
+          "threshold": 0.75,
+          "model": {
+            "type": "minecraft:model",
+            "model": "pangch-magic-mod:item/spell_book_open"
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "pangch-magic-mod:item/spell_book_closed"
+      }
+    }
   }
 }

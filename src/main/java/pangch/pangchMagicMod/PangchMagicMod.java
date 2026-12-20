@@ -21,7 +21,7 @@ public class PangchMagicMod implements ModInitializer {
         MagicConfig config = MagicConfig.load(FabricLoader.getInstance().getConfigDir().resolve("pangch-magic-mod.json"));
         MagicContent.init(config);
         PlayerVitals.init();
-        PlayerCasts.init();
+        PlayerCasts.init(config);
         PlayerMeditation.init();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             // 마법이 먼저 마나를 쓰고, 고갈됐으면 같은 틱에 죽는다.

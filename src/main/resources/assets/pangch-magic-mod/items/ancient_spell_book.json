@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "pangch-magic-mod:item/spell_book",
+    "tints": [
+      { "type": "minecraft:constant", "value": 12099168 }
+    ]
+  }
+}
